@@ -1026,3 +1026,17 @@ Observed output:
 ```
 
 Result: **PASS — `+CREG: 0,1` means registered on the home network.** The modem is now registered. The Qwen greeting remains installed in the live `from-gsm` dialplan at priority 4 as `Playback(/tmp/privet_olezhek)`; an incoming-call test has not yet been performed after registration. Do not claim that the greeting has been heard over the phone until that test is completed.
+
+
+## 26. Incoming call reaches dialplan; Qwen playback fails on WAV format (2026-12-10 16:05)
+
+A real incoming call reached the live `from-gsm` extension and executed `Answer()`, `Wait(1)`, and `Playback(/tmp/privet_olezhek)`. Playback did **not** succeed. Asterisk reported:
+
+```text
+Unexpected frequency mismatch 24000 (expecting 8000)
+Unable to open format wav
+Unable to open /tmp/privet_olezhek (format (slin)): No such file or directory
+Playback failed on Dongle/dongle0-0100000003
+```
+
+Result: **GSM registration and incoming call routing PASS; audible greeting NOT YET PASS.** The current playback target resolves to a 24 kHz WAV that Asterisk's selected WAV format rejects because it expects 8 kHz. The next step is to inspect the available converted 8 kHz GSM/WAV assets and Asterisk format support, then point the dialplan to a compatible file. Do not claim the caller heard the greeting.

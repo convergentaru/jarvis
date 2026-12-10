@@ -846,3 +846,24 @@ sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT^PORTSEL?
 Ограничение: удалённый Desktop Commander настроен с `sudo` в списке blockedCommands. Команды Asterisk CLI без привилегий не могут подключиться к control socket. Поэтому удалённый исполнитель не имеет разрешённого способа выполнить `AT^PORTSEL=1`, повторно проверить параметр и выполнить `dongle reload now`. Привилегированные команды не запускались и конфигурация не менялась. Входящий Hello World после этой проверки ещё не подтверждён.
 
 Следующий шаг: требуется выполнить привилегированные действия через уже открытый root Asterisk CLI либо разрешённый администратором способ управления. Команды по протоколу: `dongle cmd dongle0 AT^PORTSEL=1`, затем `dongle cmd dongle0 AT^PORTSEL?` и `dongle reload now`; после подтверждения — реальный входящий вызов и проверка статистики.
+
+## 18. PORTSEL установлен, dongle reload восстановил соединение (2026-12-10)
+
+Пользователь выполнил в root Asterisk CLI:
+```text
+dongle cmd dongle0 AT^PORTSEL=1
+```
+Ответ модема: `OK` (NOTICE at_response, 15:16:17). После команды модем перезапустился: `^BOOT:40019259,0,0,0,20`, затем `^RSSI:13`. Далее chan_dongle сообщил timeout ожидания OK для служебной команды `USER'S` и `Dongle has disconnected`.
+
+Пользователь затем выполнил:
+```text
+dongle reload now
+```
+Фактический результат Asterisk CLI:
+```text
+[dongle0] Trying to connect on /dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if00-port0...
+[dongle0] Dongle has connected, initializing...
+[dongle0] Dongle initialized and ready
+```
+
+Статус: восстановление соединения подтверждено; готовность устройства к входящему вызову требует проверки state/statistics и реального звонка. Удалённая попытка прочитать CLI без sudo не удалась из-за недоступного для пользователя UNIX control socket; свежих записей входящего RING/Answer/Playback в messages.log пока не найдено. Следующий шаг — проверить состояние устройства и выполнить реальный входящий тест Hello World.

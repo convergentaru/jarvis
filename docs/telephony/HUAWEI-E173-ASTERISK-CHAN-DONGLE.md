@@ -828,3 +828,21 @@ sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT^PORTSEL?
 ```
 
 Статус: обе AT-команды приняты и поставлены chan_dongle в очередь. Ответы модема (`^PORTSEL:1` и `+CRC: 0`) в этом выводе отсутствуют; значения параметров пока НЕ подтверждены. Следующий шаг — прочитать свежие записи Asterisk full log и найти ответы на эти запросы. До получения ответов параметры не менять и reload не выполнять.
+
+## 17. Фактический ответ AT и ограничение удалённого управления (2026-12-10)
+
+Удалённая проверка выполнена на устройстве `ubuntu26` (Desktop Commander online).
+
+В `/var/log/asterisk/messages.log` найдены записи в 15:09:11:
+```text
+[dongle0] Got Response for user's command:'^PORTSEL:0'
+[dongle0] Got Response for user's command:'OK'
+[dongle0] Got Response for user's command:'+CRC: 0'
+[dongle0] Got Response for user's command:'OK'
+```
+
+Фактические значения: `PORTSEL=0` (не соответствует проверенному рабочему режиму `1`); `CRC=0` (соответствует). Порты присутствуют: if00 -> ttyUSB0, if03 -> ttyUSB1, if04 -> ttyUSB2. Конфигурация dongle.conf по-прежнему указывает data=if00, audio=if03; dialplan from-gsm содержит Answer() и Playback(en/hello-world).
+
+Ограничение: удалённый Desktop Commander настроен с `sudo` в списке blockedCommands. Команды Asterisk CLI без привилегий не могут подключиться к control socket. Поэтому удалённый исполнитель не имеет разрешённого способа выполнить `AT^PORTSEL=1`, повторно проверить параметр и выполнить `dongle reload now`. Привилегированные команды не запускались и конфигурация не менялась. Входящий Hello World после этой проверки ещё не подтверждён.
+
+Следующий шаг: требуется выполнить привилегированные действия через уже открытый root Asterisk CLI либо разрешённый администратором способ управления. Команды по протоколу: `dongle cmd dongle0 AT^PORTSEL=1`, затем `dongle cmd dongle0 AT^PORTSEL?` и `dongle reload now`; после подтверждения — реальный входящий вызов и проверка статистики.

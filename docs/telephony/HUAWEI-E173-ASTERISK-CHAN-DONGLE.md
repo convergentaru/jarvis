@@ -1153,3 +1153,23 @@ Historical context recovered from the prior working session:
 - The prior staged test sequence was: (1) auto-answer; (2) bidirectional audio; (3) Hermes bridge. The static Hello World dialplan was only a preliminary test and is not the final product.
 
 Restoration plan: inspect the existing `pipecat-hermes-skill` scripts/config and current processes/services, preserve the current working modem gain values, confirm Asterisk ARI/WebSocket and ExternalMedia/RTP, then start/restore the existing bridge and validate the full voice loop with a real call. Do not regenerate/download models, replace the project with a custom bridge, or declare end-to-end success until the caller hears Hermes and the caller's Russian speech is recognized. Current remote desktop inspection attempts are pending and have not yet returned; no remote changes were made in this step.
+
+
+## 33. Existing Hermes bridge restored and warmed; GSM route still pending — 2026-12-10
+
+Remote access to ubuntu26 recovered. The existing project `/home/oleg/projects/pipecat-hermes-skill` was inspected and its штатный launcher `scripts/run_voice_bridge.sh` was started without changing the main Hermes gateway or Asterisk process.
+
+Observed startup results:
+- `scripts/preflight.py --online`: PASS. Python 3.14.4; project dependencies (including Faster-Whisper, Piper and ONNX Runtime) present; Hermes endpoint `http://127.0.0.1:8642/health` returned HTTP 200; no PIN gate on the project's SIP extension 101.
+- ARI: HTTP authentication validated; WebSocket connected to `ws://127.0.0.1:8088/ari/events`; bridge is listening on UDP 16000 and waiting for Stasis app `hermes`.
+- Faster-Whisper base model loaded on CUDA; STT warmed.
+- The active project config selects `qwen-fast`, Qwen3-TTS 0.6B CustomVoice, Serena, Russian, using the existing model on the external SYSVERA-MODELS disk and the existing Python 3.12 worker environment. The bridge's Qwen worker completed model load and CUDA-graph warmup; 26 phrase-cache entries warmed.
+- Independent synthesis test completed successfully: Russian text synthesized by Qwen TTS at 24 kHz, 195,840 PCM bytes / 4.08 seconds. No model download was required.
+- Hermes gateway remains running (PID 1364); Asterisk remains running (PID 96486).
+
+Important remaining blocker:
+- The live `/etc/asterisk/extensions_gsm.conf` still has the preliminary static Hello World route: Answer → Wait → Playback → Wait → Hangup. It does NOT yet send incoming GSM calls to `Stasis(hermes)`.
+- The file is root-owned (mode 0644) and the remote session runs as user `oleg`; the Asterisk control socket and protected config are not writable/readable by this session. No privilege escalation or sudo workaround was attempted.
+- Therefore the bridge is running and its STT/TTS/ARI components are warmed, but **incoming GSM calls are not yet connected to it**. Do not ask the user to call yet.
+
+Next required action: update the live `from-gsm` dialplan to answer and enter `Stasis(hermes)`, reload the dialplan, verify the active route, then perform one real GSM call and confirm both recognized Russian caller speech and audible Qwen/Hermes reply. The project configuration and existing bridge should be reused; do not start a second bridge or alter modem gain settings.

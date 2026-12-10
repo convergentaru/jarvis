@@ -1140,3 +1140,16 @@ User supplied `dongle show device state dongle0` output:
 - Current/desired device state: start.
 
 This confirms the modem is registered, supports voice, and is idle/free at the time of inspection. It does not by itself prove audio playback during a call. User separately reports that audio started working after a TX-related adjustment; exact TX value/change remains to be captured. Keep `from-gsm` as the routing context; `Channel Language: en` is separate and controls Asterisk prompt language, not custom Russian TTS audio.
+
+
+## 32. Restore the previously working Hermes GSM voice bridge — 2026-12-10
+
+Historical context recovered from the prior working session:
+- The confirmed chan_dongle gain change was `rxgain=4` for `dongle0`; at the time of verification `txgain=0`. Do not misattribute this documented change to TX gain. The user reports that a later TX/volume adjustment made audio work, but its exact value is not available in the recovered record; preserve the currently working live setting and do not reset either gain blindly.
+- The previously working AI chain was Huawei E173 → Asterisk 22 + chan_dongle → ARI/WebSocket + ExternalMedia/RTP → Faster-Whisper (RTX 3060, Russian recognition) → Hermes → Russian Piper TTS → Asterisk → GSM.
+- The existing project to use is `/home/oleg/projects/pipecat-hermes-skill`; user explicitly approved this existing project and did not want a custom Python bridge.
+- Previous session confirmed Hermes bridge connected to Asterisk over ARI/WebSocket, Whisper CUDA and Russian Piper loaded. Asterisk/chan_dongle and modem were operational. Earlier ARI setup had HTTP port 8088 as a known configuration checkpoint; verify current configuration rather than assuming it remains absent/present.
+- At a successful audio test, incoming and reverse audio RMS were approximately 4908 and 2068, respectively; Whisper recognized Russian speech. This is stronger evidence of bidirectional media than a successful static Playback() log.
+- The prior staged test sequence was: (1) auto-answer; (2) bidirectional audio; (3) Hermes bridge. The static Hello World dialplan was only a preliminary test and is not the final product.
+
+Restoration plan: inspect the existing `pipecat-hermes-skill` scripts/config and current processes/services, preserve the current working modem gain values, confirm Asterisk ARI/WebSocket and ExternalMedia/RTP, then start/restore the existing bridge and validate the full voice loop with a real call. Do not regenerate/download models, replace the project with a custom bridge, or declare end-to-end success until the caller hears Hermes and the caller's Russian speech is recognized. Current remote desktop inspection attempts are pending and have not yet returned; no remote changes were made in this step.

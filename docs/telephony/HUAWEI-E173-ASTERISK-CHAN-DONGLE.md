@@ -950,3 +950,50 @@ dongle reload now
 Статус: **PASS — Qwen CustomVoice synthesis; PASS — конвертация в GSM 8 kHz; BLOCKED — применение live dialplan и финальная проверка GSM audio path.** Телефонный звонок пользователю пока не предлагать.
 
 Следующий минимальный шаг в уже открытом root Asterisk CLI: проверить `dongle show device state dongle0`, заменить приоритет 4 в `from-gsm` на `Playback(/tmp/privet_olezhek)` командой `dialplan add extension s,4,Playback(/tmp/privet_olezhek) into from-gsm replace`, затем показать `dialplan show from-gsm`. Перед тестовым звонком также убедиться, что audio port if03 действительно открылся; если ошибка `Device or resource busy` повторяется, определить root-владельца порта командой `sudo fuser -v /dev/ttyUSB1` из обычного shell и освободить только подтверждённый конфликтующий процесс.
+
+
+## 23. Qwen dialplan установлен; модем после reload ищет сеть — 2026-12-10
+
+Фактический вывод пользователя из root Asterisk CLI:
+
+```text
+/dev/ttyUSB1:        asterisk  96486 F.... asterisk
+dongle reload now
+dongle show device state dongle0
+
+Device: dongle0
+State: GSM not registered
+Audio: /dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if03-port0
+Data: /dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if00-port0
+Voice: Yes
+Manufacturer: huawei
+Model: E173
+Firmware: 11.126.85.00.209
+IMSI: 250020129385540
+GSM Registration Status: Not registered, but searching
+RSSI: 15, -83 dBm
+Mode/Submode: WCDMA
+Provider Name: NONE
+Current device state: start
+Desired device state: start
+Calls/Channels: 0
+
+dialplan add extension s,4,Playback(/tmp/privet_olezhek) into from-gsm replace
+Extension s@from-gsm (4) replace by 's,4,Playback(/tmp/privet_olezhek)'
+
+dialplan show from-gsm
+'s' => 1. NoOp(GSM AUTOANSWER TEST - Hello World)
+        2. Answer()
+        3. Wait(1)
+        4. Playback(/tmp/privet_olezhek)
+        5. Wait(5)
+        6. Hangup()
+```
+
+Выводы:
+- **PASS — audio port занят самим Asterisk PID 96486**, то есть это ожидаемое владение рабочим драйвером, а не обнаруженный посторонний процесс.
+- **PASS — live dialplan заменён**: приоритет 4 теперь проигрывает `/tmp/privet_olezhek`.
+- **BLOCKED — GSM registration**: сразу после reload устройство сообщило `Not registered, but searching`, `Provider Name: NONE`, `Mode: WCDMA`. Это состояние не позволяет считать модем готовым к контрольному входящему звонку.
+- Удалённый просмотр журнала в 15:51 +0300 не показал новых записей после событий инициализации в 15:16; в журнале присутствуют более ранние предупреждения о busy audio port и старый timeout служебной AT-команды. Они не доказывают текущий конфликт: актуальный `fuser` показывает владельцем ttyUSB1 сам Asterisk.
+
+Следующий шаг: повторно проверить `dongle show device state dongle0` после небольшого ожидания. Если регистрация не восстановится, запросить через Asterisk CLI ответ `dongle cmd dongle0 AT+CREG?` и дождаться ответа модема в журнале; не выполнять новый reload и не звонить до состояния Registered (home/roaming). Не менять dialplan и не трогать Hermes/Qwen LLM.

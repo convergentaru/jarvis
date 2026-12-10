@@ -1,0 +1,554 @@
+# Asterisk + Huawei E173: входящие голосовые вызовы через chan_dongle
+
+Практическая инструкция по настройке USB GSM-модема в Asterisk, диагностике входящих вызовов и поиску правильных последовательных портов.
+
+> **Проверенный результат:** 10 декабря 2026 года на Ubuntu 26.04.1 LTS входящий вызов на Huawei E173 был принят Asterisk, после чего абонент услышал **Hello World**. В статистике драйвера зафиксированы **Incoming calls: 1**, **Answered incoming calls: 1**, **Fails to PBX run: 0**, а счётчики чтения и записи аудио увеличились.
+
+## 1. Что было установлено и что в итоге заработало
+
+Проверенная связка:
+
+| Компонент | Проверенная конфигурация |
+|---|---|
+| ОС | Ubuntu 26.04.1 LTS |
+| PBX | Asterisk |
+| GSM-драйвер | chan_dongle v1.1, Revision 43gh=47cg |
+| Модем | Huawei E173 |
+| Прошивка модема | 11.126.85.00.209 |
+| Голос | Voice: Yes |
+| Регистрация SIM | зарегистрирована в роуминге |
+| Порт управления и событий | USB interface 00 |
+| Порт аудио | USB interface 03 |
+
+**Важное замечание:** соответствие **if00 → data** и **if03 → audio** относится к проверенному экземпляру E173 и его прошивке. Это не универсальная таблица портов Huawei. На другом модеме, ревизии или компьютере назначение интерфейсов может отличаться. Порты нужно определять экспериментально.
+
+В Linux для этого модема обнаружились устройства:
+
+| Последовательное устройство | USB-интерфейс | Роль в нашей настройке |
+|---|---:|---|
+| /dev/ttyUSB0 | 00 | **data** — AT-команды и события вызова |
+| /dev/ttyUSB1 | 03 | **audio** — голосовой тракт |
+| /dev/ttyUSB2 | 04 | не использовали для входящих событий |
+
+Итоговые постоянные имена устройств:
+
+~~~text
+/dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if00-port0
+/dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if03-port0
+~~~
+
+В конфигурации Asterisk:
+
+- audio указывает на if03;
+- data указывает на if00.
+
+## 2. Как устроена связка
+
+~~~text
+Входящий звонок на SIM
+        |
+        v
+   Huawei E173
+        |
+        +-- data port
+        |     AT-команды
+        |     RING
+        |     +CLIP
+        |     CLCC
+        |          |
+        |          v
+        |      chan_dongle
+        |          |
+        |          v
+        |       Asterisk
+        |          |
+        |          v
+        |       dialplan
+        |       Answer()
+        |       Playback()
+        |
+        +-- audio port
+              GSM voice audio
+                    |
+                    v
+               chan_dongle
+                    |
+                    v
+             голосовой канал Asterisk
+~~~
+
+Здесь принципиально разделять два назначения:
+
+- **Data port** — канал управления модемом. Именно по нему драйвер должен получать RING и другие уведомления о звонке.
+- **Audio port** — канал передачи звука. Правильный data port сам по себе ещё не гарантирует, что голос будет слышен.
+
+Если Asterisk зарегистрировал модем, но не видит RING, сначала проверяйте data port и формат уведомлений. Не меняйте audio port наугад.
+
+## 3. Подготовка модема и системы
+
+### 3.1. Проверить поддержку голоса
+
+Не каждый USB-модем и не каждая прошивка поддерживают голосовые вызовы. До настройки dialplan нужно убедиться, что конкретная модель и firmware способны работать как голосовой GSM-терминал.
+
+Для нашей связки Asterisk показал:
+
+~~~text
+Manufacturer: huawei
+Model: E173
+Firmware: 11.126.85.00.209
+Voice: Yes
+~~~
+
+Если драйвер показывает Voice: No, одним изменением dialplan голосовую поддержку не добавить.
+
+### 3.2. Проверить SIM
+
+Перед подключением:
+
+1. Убедиться, что SIM активна и зарегистрирована в сети.
+2. Для первоначальной настройки лучше отключить PIN-код SIM через телефон.
+3. Убедиться, что тариф и оператор разрешают голосовые вызовы.
+4. Проверить, что модем действительно зарегистрирован в сети, а не только обнаружен USB.
+
+### 3.3. Проверить Asterisk и chan_dongle
+
+~~~bash
+sudo systemctl status asterisk --no-pager
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "module show like dongle"
+~~~
+
+В выводе должен быть загруженный chan_dongle.so.
+
+Если драйвер уже загружен, не нужно повторно собирать и устанавливать его. Если модуль отсутствует, используйте совместимую с установленной версией Asterisk сборку.
+
+### 3.4. Если chan_dongle ещё не установлен
+
+Исходный проект драйвера: [wdoekes/asterisk-chan-dongle](https://github.com/wdoekes/asterisk-chan-dongle).
+
+Примерный путь сборки для Ubuntu/Debian:
+
+~~~bash
+sudo apt update
+sudo apt install -y build-essential git autoconf automake libtool libsqlite3-dev asterisk-dev
+
+git clone https://github.com/wdoekes/asterisk-chan-dongle.git
+cd asterisk-chan-dongle
+
+./bootstrap
+ASTERISK_VERSION=$(asterisk -V | sed 's/^Asterisk //')
+./configure --with-astversion="$ASTERISK_VERSION"
+make -j"$(nproc)"
+sudo make install
+~~~
+
+Перед сборкой проверьте документацию upstream-проекта и доступность development headers именно для вашей версии Asterisk. Не устанавливайте случайный готовый chan_dongle.so от другой версии Asterisk: бинарный модуль должен соответствовать ABI установленной PBX.
+
+После установки:
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "module load chan_dongle.so"
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "module show like dongle"
+~~~
+
+Если модуль уже был загружен, повторная команда module load не нужна.
+
+## 4. Определить USB-порты именно своего модема
+
+Это самый важный этап. Не копируйте номера ttyUSB0, ttyUSB1, ttyUSB2 из чужих инструкций.
+
+### 4.1. Найти модем
+
+~~~bash
+lsusb -nn
+ls -l /dev/serial/by-id/
+~~~
+
+Для нашего Huawei в lsusb отображался USB ID 12d1:1436.
+
+Посмотреть, какие интерфейсы соответствуют последовательным устройствам:
+
+~~~bash
+for p in /dev/ttyUSB*; do
+  [ -e "$p" ] || continue
+  echo "===== $p ====="
+  udevadm info -q property -n "$p" | grep -E 'ID_VENDOR|ID_MODEL|ID_USB_INTERFACE_NUM|ID_PATH'
+done
+~~~
+
+Посмотреть, куда ведут постоянные ссылки:
+
+~~~bash
+ls -l /dev/serial/by-id/
+readlink -f /dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if00-port0
+~~~
+
+Предпочитайте /dev/serial/by-id/..., а не /dev/ttyUSB0: номера ttyUSB могут меняться после переподключения или перезагрузки.
+
+### 4.2. Проверить, кто уже использует порты
+
+~~~bash
+sudo fuser -v /dev/ttyUSB*
+systemctl is-active ModemManager
+~~~
+
+Одним последовательным портом в один момент должен управлять только один процесс. Возможные конкуренты — Asterisk, ModemManager, minicom, picocom, cat или другая программа диагностики.
+
+Не запускайте пассивный монитор порта, пока Asterisk уже использует этот же порт. Он может перехватить ответ на AT-команду и создать ложное впечатление, что модем не отвечает.
+
+Если ModemManager активен, сначала выясните, какие устройства он открыл. Не отключайте его без необходимости на машине, где он нужен другим модемам или сетевым соединениям.
+
+### 4.3. Найти порт, на котором появляются RING и CLIP
+
+Именно этот тест решил проблему на нашем E173.
+
+Один из последовательных интерфейсов может отвечать на AT-команды, но не передавать туда события входящего звонка. Поэтому проверка только AT или AT+CREG? недостаточна.
+
+Для пассивного теста:
+
+1. Временно остановите Asterisk, чтобы он освободил проверяемый порт.
+2. Выберите один кандидат, например /dev/ttyUSB0.
+3. Запустите чтение порта.
+4. Позвоните на SIM-карту модема с другого телефона.
+5. Найдите в выводе RING и, если поддерживается, +CLIP.
+6. Завершите тест и верните Asterisk в работу.
+
+Пример для одного порта:
+
+~~~bash
+sudo systemctl stop asterisk
+sudo stty -F /dev/ttyUSB0 115200 raw -echo
+sudo timeout 40s cat /dev/ttyUSB0
+sudo systemctl start asterisk
+~~~
+
+Во время этих 40 секунд позвоните на SIM модема. Повторите тест для других портов, если RING не появился.
+
+**Важно:** не оставляйте Asterisk остановленным после диагностики. Если команда чтения прервалась раньше времени, всё равно проверьте sudo systemctl start asterisk.
+
+На нашем E173 во время звонка на /dev/ttyUSB0 пришёл такой поток:
+
+~~~text
++CREG: 0
++CREG: 5, 2B8B, 2F75B4
+RING
++CLIP: "<номер звонящего>",145,,,,0
+RING
++CLIP: "<номер звонящего>",145,,,,0
+RING
++CLIP: "<номер звонящего>",145,,,,0
+~~~
+
+Это было прямое доказательство: звонок доходил до модема, а уведомления RING приходили на USB interface 00.
+
+До этого Asterisk был настроен на if04, поэтому входящие события он не видел. Перенос data port на if00 устранил эту причину.
+
+### 4.4. Почему возникал тайм-аут AT
+
+Во время одного из тестов Asterisk не мог получить OK на начальную команду AT:
+
+~~~text
+timedout while waiting 'OK' in response to 'AT'
+~~~
+
+Позже выяснилось, что этот же порт параллельно читал отдельный процесс cat /dev/ttyUSB0. Он забирал ответы модема, из-за чего Asterisk их не получал.
+
+Вывод: **тайм-аут ожидания OK не всегда означает неисправность модема или неправильный порт. Сначала исключите конкурирующий процесс.**
+
+## 5. Специальные настройки Huawei E173: PORTSEL и CRC
+
+После обнаружения правильного data port нужно проверить формат и маршрутизацию событий модема.
+
+### 5.1. PORTSEL
+
+Для проверенного E173 использовалось:
+
+~~~text
+AT^PORTSEL=1
+~~~
+
+Проверка текущего значения:
+
+~~~text
+AT^PORTSEL?
+~~~
+
+Ожидаемый ответ в нашей конфигурации:
+
+~~~text
+^PORTSEL:1
+OK
+~~~
+
+Для E173 это важная настройка маршрутизации уведомлений: при неподходящем значении события могут уходить на интерфейс, который chan_dongle не слушает. В нашем случае после проверки PORTSEL=1 и привязки data к if00 Asterisk смог получать входящие события.
+
+Команды через работающий Asterisk:
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT^PORTSEL=1'
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT^PORTSEL?'
+~~~
+
+**Это настройка, специфичная для поддерживаемых Huawei/firmware.** Если другая модель возвращает ERROR или не поддерживает AT^PORTSEL, не пытайтесь применять её вслепую.
+
+### 5.2. CRC: добиться обычного RING
+
+На нашей версии chan_dongle обработчик входящего звонка ожидает обычное событие RING. В режиме расширенного уведомления модем может присылать +CRING: VOICE, которое эта версия драйвера не обрабатывает как обычный RING.
+
+Поэтому для проверенной связки применили:
+
+~~~text
+AT+CRC=0
+~~~
+
+Проверка:
+
+~~~text
+AT+CRC?
+~~~
+
+Ожидаемый ответ:
+
+~~~text
++CRC: 0
+OK
+~~~
+
+Через CLI Asterisk:
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT+CRC=0'
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT+CRC?'
+~~~
+
+Для другого модема сначала проверьте, какой формат уведомления он выдаёт. Если используется другая версия chan_dongle, проверьте её обработчик RING/CRING до изменения CRC.
+
+Подробности проблемы: [asterisk-chan-dongle issue #82](https://github.com/wdoekes/asterisk-chan-dongle/issues/82).
+
+### 5.3. Регистрация SIM в сети
+
+Проверить регистрацию:
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT+CREG?'
+~~~
+
+Коды регистрации:
+
+- 1 — зарегистрирован в домашней сети;
+- 5 — зарегистрирован в роуминге;
+- 0 или 2 — не зарегистрирован либо идёт поиск сети.
+
+В нашем тесте ответ был вида:
+
+~~~text
++CREG: 2,5, <LAC>, <Cell-ID>
+OK
+~~~
+
+То есть SIM была зарегистрирована в роуминге.
+
+В статусе dongle show device state поле Mode: No Service могло выглядеть противоречиво. В спорной ситуации ориентируйтесь на результат AT+CREG? и поле GSM Registration Status, а не на одно поле Mode.
+
+## 6. Рабочий dongle.conf
+
+Проверенная конфигурация для нашего E173:
+
+~~~ini
+[general]
+interval=15
+smsdb=/var/lib/asterisk/smsdb
+
+[defaults]
+context=from-gsm
+resetdongle=no
+u2diag=-1
+initstate=start
+disablesms=yes
+
+[dongle0]
+audio=/dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if03-port0
+data=/dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if00-port0
+~~~
+
+Пояснения:
+
+| Параметр | Назначение |
+|---|---|
+| context=from-gsm | Контекст dialplan для входящих вызовов |
+| resetdongle=no | Не выполнять дополнительный сброс модема при инициализации |
+| u2diag=-1 | Не менять USB-диагностический режим из этого параметра |
+| initstate=start | Запуск устройства в рабочем состоянии |
+| disablesms=yes | Отключить SMS-функции в этом тестовом voice-only профиле |
+| audio=...if03... | Порт аудио |
+| data=...if00... | Порт AT-команд и событий |
+
+Если на другом модеме назначение интерфейсов отличается, замените пути на те, которые доказаны тестом RING. Не копируйте if00/if03 без проверки.
+
+Применить конфигурацию:
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle reload now"
+~~~
+
+Проверить устройство:
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show device state dongle0"
+~~~
+
+Нас интересуют:
+
+- State: Free;
+- Voice: Yes;
+- GSM Registration Status: Registered или Registered, roaming;
+- правильные пути Audio и Data.
+
+PORTSEL и CRC следует перепроверять после переподключения или сброса модема. Не рассчитывайте, что драйвер автоматически восстановит эти параметры: в использованной последовательности инициализации chan_dongle они не задавались.
+
+## 7. Минимальный dialplan для теста автоответа
+
+В dongle.conf входящий контекст задан как from-gsm. Убедитесь, что этот контекст существует в Asterisk и подключён из основного extensions.conf.
+
+Например, в /etc/asterisk/extensions.conf:
+
+~~~ini
+#include extensions_gsm.conf
+~~~
+
+Содержимое /etc/asterisk/extensions_gsm.conf:
+
+~~~ini
+[from-gsm]
+; Номера с плюсом и без плюса.
+exten => _+X.,1,Goto(s,1)
+exten => _X.,1,Goto(s,1)
+
+; Тестовый автоответ.
+exten => s,1,NoOp(Standalone GSM auto-answer test)
+ same => n,Answer()
+ same => n,Wait(1)
+ same => n,Playback(en/hello-world)
+ same => n,Wait(5)
+ same => n,Hangup()
+~~~
+
+Если ваш драйвер передаёт другой формат входящего extension, добавьте точное правило для номера, который появляется в журнале Asterisk после Executing [...@from-gsm]. Не угадывайте DID: посмотрите реальный extension в консоли.
+
+Применить и проверить dialplan:
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dialplan reload"
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dialplan show from-gsm"
+~~~
+
+## 8. Полный контрольный тест
+
+Проверка выполняется по цепочке от модема до аудио:
+
+### Шаг 1. Состояние устройства
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show device state dongle0"
+~~~
+
+Устройство должно быть Free, голосовая функция должна быть доступна, SIM зарегистрирована.
+
+### Шаг 2. Входящий звонок
+
+Позвоните на номер SIM-карты модема с другого телефона.
+
+В журнале Asterisk должны появиться:
+
+1. входящее событие;
+2. создание канала Dongle/dongle0-...;
+3. выполнение контекста from-gsm;
+4. выполнение Answer();
+5. выполнение Playback(en/hello-world).
+
+Искомые строки выглядят примерно так:
+
+~~~text
+Executing [+<номер>@from-gsm:1] Goto(...)
+Executing [s@from-gsm:1] NoOp(...)
+Executing [s@from-gsm:2] Answer(...)
+Executing [s@from-gsm:4] Playback(...)
+Playing 'en/hello-world.gsm'
+~~~
+
+### Шаг 3. Статистика драйвера
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show device statistics dongle0"
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "core show channels"
+~~~
+
+После успешного контрольного звонка счётчики должны подтвердить обработку вызова. В нашем тесте:
+
+| Счётчик | Результат |
+|---|---:|
+| Incoming calls | 1 |
+| Waiting calls | 0 |
+| Handled input calls | 1 |
+| Fails to PBX run | 0 |
+| Answered incoming calls | 1 |
+| Read audio bytes | увеличились |
+| Written audio bytes | увеличились |
+
+После завершённого вызова core show channels показал 0 active channels, а 1 call processed. Это штатное состояние после окончания тестового звонка.
+
+**Критерий успеха:** звонящий слышит голосовое сообщение, а Asterisk фиксирует Answered incoming calls: 1. Одного статуса Registered недостаточно.
+
+## 9. Диагностика по симптомам
+
+| Симптом | Что проверить |
+|---|---|
+| У звонящего идут гудки, но Asterisk не отвечает | На каком USB-интерфейсе реально появляется RING; правильно ли выбран data |
+| Модем зарегистрирован, но Incoming calls: 0 | Data port, PORTSEL, формат RING/CRING |
+| На порту виден +CRING: VOICE, но не RING | Для этой версии драйвера проверить AT+CRC=0 |
+| timedout while waiting 'OK' | Не открыт ли тот же tty другим процессом; проверить fuser и ModemManager |
+| RING виден, но канал не создаётся | Проверить ответы CLCC, журнал драйвера и Fails to PBX run |
+| Канал создан, но dialplan не выполняется | Проверить context=from-gsm, фактический extension и dialplan show from-gsm |
+| Answer() и Playback() выполняются, но звука нет | Проверить отдельный audio port; не менять data port без причины |
+| GSM Registration Status противоречит Mode | Выполнить AT+CREG?; код 5 означает регистрацию в роуминге |
+| После перезагрузки события снова пропали | Повторно проверить PORTSEL, CRC, USB-интерфейсы и пути /dev/serial/by-id/ |
+
+## 10. Универсальный алгоритм для другого USB-модема
+
+Для нового модема повторяйте именно этот порядок:
+
+1. **Проверить поддержку голоса.** Модель и firmware должны поддерживать voice, SIM должна быть готова к звонкам.
+2. **Найти все USB serial interfaces.** Использовать lsusb, udevadm, /dev/serial/by-id.
+3. **Освободить порты.** Убедиться, что их не держат Asterisk, ModemManager или диагностические программы.
+4. **Найти data port экспериментально.** Получить на нём RING при реальном входящем вызове. Ответ OK на AT сам по себе не доказывает, что это порт событий.
+5. **Найти audio port.** Назначить его отдельно и проверить реальный двусторонний аудиотракт.
+6. **Настроить формат уведомлений.** Проверить RING/CRING; Huawei-specific команды использовать только при подтверждённой поддержке.
+7. **Закрепить постоянные ссылки.** Использовать /dev/serial/by-id/..., не случайные ttyUSBn.
+8. **Настроить dongle.conf и dialplan.** Контекст в конфигурации должен совпадать с контекстом входящих вызовов.
+9. **Проверить полный цикл.** Вызов → RING → канал → Answer → Playback → счётчики аудио.
+10. **Сохранить проверенную конфигурацию.** Только после успешного звонка.
+
+Главный принцип: **не подбирать порты по чужой таблице — наблюдать реальные события конкретного модема.** Мы добились результата именно так: увидели RING и +CLIP на if00, а затем подключили data к этому интерфейсу.
+
+## 11. Резервное копирование
+
+До изменения конфигурации сохраните текущие файлы:
+
+~~~bash
+sudo mkdir -p /var/backups/asterisk-gsm
+sudo cp -a /etc/asterisk/dongle.conf /var/backups/asterisk-gsm/
+sudo cp -a /etc/asterisk/extensions.conf /var/backups/asterisk-gsm/
+sudo cp -a /etc/asterisk/extensions_gsm.conf /var/backups/asterisk-gsm/
+sudo tar -czf /var/backups/asterisk-gsm-config.tar.gz -C /var/backups asterisk-gsm
+~~~
+
+Не публикуйте в GitHub реальные IMEI, IMSI, телефон SIM, PIN/PUK, SMS и другие идентификаторы. В публичной инструкции используйте только демонстрационные значения.
+
+## 12. Полезные источники
+
+- [Upstream: wdoekes/asterisk-chan-dongle](https://github.com/wdoekes/asterisk-chan-dongle) — исходный код, README и сборка драйвера.
+- [Issue #82: формат CRING/RING и CRC](https://github.com/wdoekes/asterisk-chan-dongle/issues/82) — проблема расширенного уведомления о входящем звонке.
+- [Issue #152: Huawei E173 и PORTSEL](https://github.com/machtudong/asterisk-chan-dongle/issues/152) — маршрутизация событий модема.
+
+---
+
+**Статус этого руководства:** проверено на Huawei E173 с firmware 11.126.85.00.209, Ubuntu 26.04.1 LTS и chan_dongle v1.1 Revision 43gh=47cg. Для другого модема все USB-интерфейсы, AT-команды, формат URC и voice-capability нужно проверить заново.

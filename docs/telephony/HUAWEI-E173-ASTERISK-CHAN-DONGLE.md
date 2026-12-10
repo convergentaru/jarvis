@@ -1072,3 +1072,14 @@ sox /tmp/privet_olezhek_serena.wav -r 8000 -c 1 -b 16 /tmp/privet_olezhek_8k.wav
 ```
 
 Verified output: `/tmp/privet_olezhek_8k.wav`, RIFF PCM, 16-bit, mono, 8,000 Hz, duration 1.68 s, approximately 26.9 kB. This matches the 8 kHz telephony playback rate. Live dialplan has not yet been changed to this new basename; the next action is to replace priority 4 with `Playback(/tmp/privet_olezhek_8k)`, inspect `dialplan show from-gsm`, then perform one incoming-call test.
+
+
+## 28. Live dialplan switched to 8 kHz Qwen WAV — PASS (2026-12-10)
+
+User supplied the live `dialplan show from-gsm` output. It confirms priority 4 now executes:
+
+```text
+4. Playback(/tmp/privet_olezhek_8k) [pbx_config]
+```
+
+The rest of the route remains unchanged: NoOp, Answer, Wait(1), Playback, Wait(5), Hangup; both `_+X.` and `_X.` route to `s,1`. The new 8 kHz mono PCM WAV was verified on disk in section 27. Status: dialplan update PASS; real incoming-call playback still awaits confirmation. Next: one incoming call test, then inspect Asterisk logs for successful Playback and any format errors.

@@ -1083,3 +1083,23 @@ User supplied the live `dialplan show from-gsm` output. It confirms priority 4 n
 ```
 
 The rest of the route remains unchanged: NoOp, Answer, Wait(1), Playback, Wait(5), Hangup; both `_+X.` and `_X.` route to `s,1`. The new 8 kHz mono PCM WAV was verified on disk in section 27. Status: dialplan update PASS; real incoming-call playback still awaits confirmation. Next: one incoming call test, then inspect Asterisk logs for successful Playback and any format errors.
+
+
+## 29. Повторный входящий вызов: Playback выполняется без ошибки, но абонент слышит тишину (2026-12-10)
+
+Фактический журнал пользователя после переключения на 8 kHz WAV:
+```text
+-- Executing [s@from-gsm:1] NoOp("Dongle/dongle0-0100000004", "GSM AUTOANSWER TEST - Hello World") in new stack
+-- Executing [s@from-gsm:2] Answer("Dongle/dongle0-0100000004", "") in new stack
+-- Executing [s@from-gsm:3] Wait("Dongle/dongle0-0100000004", "1") in new stack
+-- Executing [s@from-gsm:4] Playback("Dongle/dongle0-0100000004", "/tmp/privet_olezhek_8k") in new stack
+-- <Dongle/dongle0-0100000004> Playing '/tmp/privet_olezhek_8k.slin' (language 'en')
+-- Executing [s@from-gsm:5] Wait("Dongle/dongle0-0100000004", "5") in new stack
+-- Executing [s@from-gsm:6] Hangup("Dongle/dongle0-0100000004", "") in new stack
+```
+
+Факты: входящий вызов доходит до `Answer()`; `Playback()` не сообщает об ошибке и Asterisk выбирает внутренний формат `.slin`; затем dialplan доходит до `Wait(5)` и `Hangup()`. Пользователь фактически слышит тишину. Следовательно, ошибка первоначального 24 kHz WAV устранена на уровне открытия/конвертации файла, но фактическая передача звука в GSM-канал не подтверждена. Не объявлять playback/E2E PASS.
+
+Важный исторический контекст из предыдущей сессии: 2026-12-10 около 01:09 UTC пользователь сообщил, что приветствие Hermes было слышно по GSM; речь пользователя при этом не распознавалась. Около 01:19 UTC зафиксировано: E173 audio if03 -> /dev/ttyUSB1, AT if00 -> /dev/ttyUSB0, Voice Yes, регистрация TELE2, RX/TX gain 0; Asterisk получал входящие аудиоданные. Затем rxgain был установлен в 4; RTP port 16000 получал пакеты, но PCMU был почти беззвучным, двусторонняя связь не подтверждена.
+
+Следующий этап диагностики: не менять Qwen TTS и не перегенерировать WAV. Сопоставить текущее состояние chan_dongle/audio-port с ранее работавшей конфигурацией; проверить, что voice audio реально маршрутизируется через if03/ttyUSB1 и что playback уходит в uplink модема. Не считать сам факт строки `Playing ...slin` доказательством слышимого звука.

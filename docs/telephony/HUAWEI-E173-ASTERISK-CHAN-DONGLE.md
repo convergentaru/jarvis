@@ -817,3 +817,14 @@ sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT^PORTSEL?
 Сверить ответы с ^PORTSEL:1 и +CRC: 0. Если отличаются, применить значения из проверенного протокола через AT^PORTSEL=1 и AT+CRC=0, затем перечитать их и выполнить dongle reload now. Не запускать параллельный cat/minicom/picocom на ttyUSB, пока chan_dongle владеет портами. После этого провести входящий звонок и проверить RING/Answer/Playback и статистику.
 
 Статус: протокол найден; проверка текущих AT-параметров ожидается.
+
+## 16. AT-проверки PORTSEL и CRC — команды поставлены в очередь (2026-12-10)
+
+Фактический вывод пользователя:
+```text
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT^PORTSEL?' && sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT+CRC?'
+[dongle0] 'AT^PORTSEL?' AT command queued
+[dongle0] 'AT+CRC?' AT command queued
+```
+
+Статус: обе AT-команды приняты и поставлены chan_dongle в очередь. Ответы модема (`^PORTSEL:1` и `+CRC: 0`) в этом выводе отсутствуют; значения параметров пока НЕ подтверждены. Следующий шаг — прочитать свежие записи Asterisk full log и найти ответы на эти запросы. До получения ответов параметры не менять и reload не выполнять.

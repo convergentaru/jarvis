@@ -1103,3 +1103,15 @@ The rest of the route remains unchanged: NoOp, Answer, Wait(1), Playback, Wait(5
 Важный исторический контекст из предыдущей сессии: 2026-12-10 около 01:09 UTC пользователь сообщил, что приветствие Hermes было слышно по GSM; речь пользователя при этом не распознавалась. Около 01:19 UTC зафиксировано: E173 audio if03 -> /dev/ttyUSB1, AT if00 -> /dev/ttyUSB0, Voice Yes, регистрация TELE2, RX/TX gain 0; Asterisk получал входящие аудиоданные. Затем rxgain был установлен в 4; RTP port 16000 получал пакеты, но PCMU был почти беззвучным, двусторонняя связь не подтверждена.
 
 Следующий этап диагностики: не менять Qwen TTS и не перегенерировать WAV. Сопоставить текущее состояние chan_dongle/audio-port с ранее работавшей конфигурацией; проверить, что voice audio реально маршрутизируется через if03/ttyUSB1 и что playback уходит в uplink модема. Не считать сам факт строки `Playing ...slin` доказательством слышимого звука.
+
+
+## 29. chan_dongle device settings after silent playback — 2026-12-10
+
+User supplied the live output of `dongle show device settings dongle0`:
+- Audio: Huawei E173 if03 by-id port (`/dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if03-port0`).
+- Data: Huawei E173 if00 by-id port (`/dev/serial/by-id/usb-HUAWEI_Technology_HUAWEI_Mobile-if00-port0`).
+- RX gain: 4; TX gain: 0.
+- Channel language: en; context: from-gsm.
+- IMSI field is blank in this settings output.
+
+The preceding incoming call reached `Answer()` and `Playback()`; Asterisk logged that it was playing `/tmp/privet_olezhek_8k.slin`, then proceeded through Wait and Hangup without a playback-open/format error. User reports hearing silence. This confirms dialplan playback was invoked, but does not establish that audio was transmitted audibly over the modem voice path. Do not change TX/RX gain blindly. Next inspect live device state with `dongle show device state dongle0`, then determine whether the dongle is in an active voice/audio state and compare with the previously working Hermes/Hello World setup. No TTS/model changes are indicated yet.

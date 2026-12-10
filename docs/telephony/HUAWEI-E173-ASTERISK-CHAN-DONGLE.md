@@ -1059,3 +1059,16 @@ Remote file inspection confirmed:
 - Asterisk format modules `format_gsm.so` and `format_wav.so` are present on disk under `/usr/lib/x86_64-linux-gnu/asterisk/modules/`; whether `format_gsm` is currently loaded has not yet been confirmed.
 
 Status: incoming GSM call and Asterisk answer are confirmed working. Qwen voice playback is not yet confirmed. Next check the live Asterisk CLI with `module show like gsm` (and, if needed, `core show file formats`); then use the existing 8 kHz GSM asset with a format Asterisk can actually play. No model regeneration or download is needed.
+
+
+## 27. GSM playback support confirmed; 8 kHz WAV prepared (2026-12-10)
+
+User ran `module show like gsm` in the live Asterisk CLI. Actual output showed all three modules loaded and Running: `codec_gsm.so`, `format_gsm.so`, and `format_wav_gsm.so`.
+
+To avoid channel-format negotiation uncertainty with raw GSM, the existing Qwen Serena WAV was resampled locally (no model generation/download) using SoX:
+
+```bash
+sox /tmp/privet_olezhek_serena.wav -r 8000 -c 1 -b 16 /tmp/privet_olezhek_8k.wav
+```
+
+Verified output: `/tmp/privet_olezhek_8k.wav`, RIFF PCM, 16-bit, mono, 8,000 Hz, duration 1.68 s, approximately 26.9 kB. This matches the 8 kHz telephony playback rate. Live dialplan has not yet been changed to this new basename; the next action is to replace priority 4 with `Playback(/tmp/privet_olezhek_8k)`, inspect `dialplan show from-gsm`, then perform one incoming-call test.

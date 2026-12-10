@@ -1040,3 +1040,22 @@ Playback failed on Dongle/dongle0-0100000003
 ```
 
 Result: **GSM registration and incoming call routing PASS; audible greeting NOT YET PASS.** The current playback target resolves to a 24 kHz WAV that Asterisk's selected WAV format rejects because it expects 8 kHz. The next step is to inspect the available converted 8 kHz GSM/WAV assets and Asterisk format support, then point the dialplan to a compatible file. Do not claim the caller heard the greeting.
+
+
+## 26. First incoming-call test — Answer PASS, Qwen playback FAIL (2026-12-10 16:05)
+
+Observed live Asterisk output for the incoming call:
+
+- `Answer()` executed on `Dongle/dongle0-0100000003`.
+- `Wait(1)` executed.
+- `Playback(/tmp/privet_olezhek)` failed because Asterisk selected WAV/SLIN handling and rejected the existing 24 kHz WAV: `Unexpected frequency mismatch 24000 (expecting 8000)`; subsequent log: `Unable to open /tmp/privet_olezhek (format (slin)): No such file or directory`.
+- Dialplan continued through `Wait(5)` and `Hangup()`.
+
+Remote file inspection confirmed:
+
+- `/tmp/privet_olezhek.gsm` exists, 2,772 bytes; SoX identifies it as mono GSM at 8,000 Hz.
+- `/tmp/privet_olezhek_serena.wav` exists, 80,684 bytes, mono PCM 16-bit, 24,000 Hz.
+- `/tmp/privet_olezhek.wav` exists, 142,124 bytes, mono PCM 16-bit, 24,000 Hz.
+- Asterisk format modules `format_gsm.so` and `format_wav.so` are present on disk under `/usr/lib/x86_64-linux-gnu/asterisk/modules/`; whether `format_gsm` is currently loaded has not yet been confirmed.
+
+Status: incoming GSM call and Asterisk answer are confirmed working. Qwen voice playback is not yet confirmed. Next check the live Asterisk CLI with `module show like gsm` (and, if needed, `core show file formats`); then use the existing 8 kHz GSM asset with a format Asterisk can actually play. No model regeneration or download is needed.

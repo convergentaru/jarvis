@@ -787,3 +787,33 @@ sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show device state dongl
 - PASS: Hello World dialplan загружен и совпадает с файлом.
 - BLOCKED: входящий вызов пока не зафиксирован; автоответ и слышимость Hello World не подтверждены.
 - Следующий тест: открыть Asterisk CLI с verbose и сделать один входящий звонок, чтобы увидеть RING/создание канала/переход в `from-gsm`.
+
+## 15. Возврат к ранее успешному протоколу после замены SIM — 10.12.2026
+
+Пользователь напомнил, что проблема входящего автоответа уже решалась ранее. Проверен существующий протокол в разделах 4–8 этого документа.
+
+### Ранее подтверждённое решение
+- На E173 события входящего звонка приходили на USB interface 00 (if00, data), а не на if04.
+- Пример фактического потока при звонке: RING и +CLIP на /dev/ttyUSB0.
+- Для прошивки E173 11.126.85.00.209 в проверенной связке использовались AT^PORTSEL=1 и AT+CRC=0; второе обеспечивает обычный RING, который ожидает установленная версия chan_dongle.
+- Конфигурация: data=if00, audio=if03, context=from-gsm.
+- После настройки применялся dongle reload now; затем проверялся реальный входящий вызов.
+- Документ фиксирует успешный тест Hello World: Incoming calls=1, Answered incoming calls=1, Fails to PBX run=0, счётчики аудио чтения/записи увеличились.
+
+### Текущее состояние после замены SIM
+- Новая SIM MegaFon зарегистрирована: GSM Registration Status: Registered, home network.
+- E173 Free, Voice: Yes, firmware 11.126.85.00.209.
+- Текущий загруженный dialplan from-gsm содержит Answer/Playback Hello World.
+- Наблюдение за свежими строками messages.log во время контрольного окна не получило новых событий RING. Это означает, что Asterisk пока не зафиксировал входящий вызов; не доказывает, что сеть не доставляет вызов модему.
+- После замены SIM значения PORTSEL и CRC ещё не были повторно проверены.
+
+### Следующее действие
+Сначала выполнить только чтение параметров через chan_dongle:
+
+~~~bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT^PORTSEL?' && sudo asterisk -C /etc/asterisk/asterisk.conf -rx 'dongle cmd dongle0 AT+CRC?'
+~~~
+
+Сверить ответы с ^PORTSEL:1 и +CRC: 0. Если отличаются, применить значения из проверенного протокола через AT^PORTSEL=1 и AT+CRC=0, затем перечитать их и выполнить dongle reload now. Не запускать параллельный cat/minicom/picocom на ttyUSB, пока chan_dongle владеет портами. После этого провести входящий звонок и проверить RING/Answer/Playback и статистику.
+
+Статус: протокол найден; проверка текущих AT-параметров ожидается.

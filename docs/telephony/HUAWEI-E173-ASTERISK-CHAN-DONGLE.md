@@ -1173,3 +1173,23 @@ Important remaining blocker:
 - Therefore the bridge is running and its STT/TTS/ARI components are warmed, but **incoming GSM calls are not yet connected to it**. Do not ask the user to call yet.
 
 Next required action: update the live `from-gsm` dialplan to answer and enter `Stasis(hermes)`, reload the dialplan, verify the active route, then perform one real GSM call and confirm both recognized Russian caller speech and audible Qwen/Hermes reply. The project configuration and existing bridge should be reused; do not start a second bridge or alter modem gain settings.
+
+
+## 34. Prepared one-step privileged GSM dialplan switch — 2026-12-10
+
+A narrowly scoped helper was created at:
+`/home/oleg/projects/pipecat-hermes-skill/scripts/apply_gsm_hermes_route.py`
+
+It is intentionally not executed by the remote `oleg` session because `/etc/asterisk/extensions_gsm.conf` is root-owned. When run once by the user with sudo from a normal terminal, it:
+1. backs up the current GSM dialplan file with a timestamp;
+2. replaces only the `from-gsm` route with `Stasis(hermes)` (no PIN/authentication);
+3. reloads the Asterisk dialplan;
+4. verifies the active `from-gsm` context contains `Stasis(hermes)`;
+5. automatically restores the backup and reloads if verification fails.
+
+Exact user action required:
+```bash
+sudo /usr/bin/python3 /home/oleg/projects/pipecat-hermes-skill/scripts/apply_gsm_hermes_route.py
+```
+
+After the script reports PASS, inspect the live bridge log for the incoming Stasis event and RTP setup before asking for the real call. Do not call before this route is active.

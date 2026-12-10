@@ -924,3 +924,29 @@ dongle reload now
 4. Проверить длительность и формат WAV, преобразовать в совместимый с телефонным трактом формат и подключить файл к тестовому dialplan.
 5. Проверить локальный аудиофайл и путь воспроизведения, затем выполнить один реальный входящий звонок. Только после подтверждения Answer + слышимой речи попросить пользователя позвонить.
 6. Зафиксировать каждый фактический вывод и результат испытания в этом документе.
+
+## 22. Qwen CustomVoice: приветствие сгенерировано, GSM-файл готов — 10.12.2026
+
+Удалённая работа на `ubuntu26` восстановлена. В проекте `~/projects/pipecat-hermes-skill` найдены существующие компоненты Qwen Fast:
+- `scripts/qwen_tts_stream_worker.py` — постоянный streaming worker;
+- отдельный Python 3.12 runtime: `/home/oleg/.venvs/qwen3-tts-fast/bin/python`;
+- конфигурация `tts.engine: qwen-fast` уже включена;
+- локальная CustomVoice модель на подключённом внешнем диске: `/run/media/oleg/9AD8E14BD8E1266B/SYSVERA-MODELS/Qwen3-TTS-0.6B-CustomVoice`.
+
+Важная настройка: в локальном `config/config.yaml` изменён speaker с некорректного для model ID нижнего регистра `ryan` на женский голос `Serena`. Повторных скачиваний не было. Worker успешно загрузил CustomVoice, прогрел CUDA graphs и вернул аудиофрагменты для текста `Привет, Олежек!`.
+
+Фактические результаты:
+- WAV: `/tmp/privet_olezhek_serena.wav`, mono PCM16, 24 kHz, длительность 1.68 s, размер 80,684 bytes.
+- GSM: `/tmp/privet_olezhek.gsm`, mono, 8 kHz, GSM encoding, размер 2,772 bytes.
+- Генерация завершилась с exit code 0; получено 6 аудиофрагментов.
+- Предыдущий пробный запуск тем же worker со speaker Ryan также завершился успешно (2.96 s), но для целевого мягкого женского голоса выбран Serena.
+
+Проверка Asterisk:
+- Asterisk продолжает работать (PID 96486), Hermes gateway не затрагивался.
+- В журнале Asterisk зафиксированы многократные сообщения от chan_dongle о невозможности открыть audio port if03: `Device or resource busy` (в период старта процесса). ModemManager сейчас inactive; непривилегированный `fuser` не показал владельца порта, но это не доказывает отсутствие root-процесса, удерживающего устройство.
+- Файл приветствия создан в `/tmp` с правами чтения для Asterisk; он пока НЕ подключён к dialplan.
+- Удалённый исполнитель работает от пользователя `oleg`, а Asterisk control socket и `/etc/asterisk` требуют root. Привилегированный CLI не удалось выполнить удалённо; ограничения sudo не обходились.
+
+Статус: **PASS — Qwen CustomVoice synthesis; PASS — конвертация в GSM 8 kHz; BLOCKED — применение live dialplan и финальная проверка GSM audio path.** Телефонный звонок пользователю пока не предлагать.
+
+Следующий минимальный шаг в уже открытом root Asterisk CLI: проверить `dongle show device state dongle0`, заменить приоритет 4 в `from-gsm` на `Playback(/tmp/privet_olezhek)` командой `dialplan add extension s,4,Playback(/tmp/privet_olezhek) into from-gsm replace`, затем показать `dialplan show from-gsm`. Перед тестовым звонком также убедиться, что audio port if03 действительно открылся; если ошибка `Device or resource busy` повторяется, определить root-владельца порта командой `sudo fuser -v /dev/ttyUSB1` из обычного shell и освободить только подтверждённый конфликтующий процесс.

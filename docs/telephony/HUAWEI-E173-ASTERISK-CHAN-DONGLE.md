@@ -729,3 +729,30 @@ dongle0      0     Free       13   0    0       MegaFon        E173       11.126
 **Ещё не подтверждено:** регистрация в сети, входящий вызов, автоответ и воспроизведение аудио.
 
 Следующий шаг: получить `dongle show device state dongle0`, затем применить подготовленный Hello World dialplan (см. раздел 12) и проверить реальным входящим звонком.
+
+## 14. Диагностика отсутствия автоответа — 10.12.2026
+
+Пользователь сообщил, что после замены SIM позвонил на неё, но автоответа не было.
+
+### Факты, полученные через Desktop Commander
+
+- В `/etc/asterisk/extensions_gsm.conf` сейчас на диске находится тестовый маршрут `[from-gsm]` с `Answer()`, `Playback(en/hello-world)`, `Hangup()`; wildcard-маршруты `_X.` и `_+X.` переводят вызов на `s`.
+- Процесс Asterisk работает (PID 96486).
+- Порты `/dev/ttyUSB0`, `/dev/ttyUSB1`, `/dev/ttyUSB2` присутствуют; by-id symlinks if00/if03/if04 присутствуют.
+- `fuser -v` без root не показал владельцев портов; это **не доказывает**, что порты свободны.
+- В имеющемся `/var/log/asterisk/messages.log` есть повторные ошибки открытия аудиопорта if03: `Device or resource busy` (12:56–13:08).
+- В 14:03:07 зарегистрировано `[dongle0] Lost connection to Dongle`; с 14:03:16 до 14:04:46 Asterisk не находил data-порт if00.
+- В хвосте журнала нет записей о новом входящем звонке после восстановления USB-портов. Сам журнал заканчивается старыми сообщениями 14:04; отсутствие новых строк не позволяет судить о звонке позднее.
+- Более поздний CLI пользователя показал dongle0 Free, оператор MegaFon и IMSI новой SIM, но это не доказывает, что аудиопорт успешно открыт и входящий RING проходит в Asterisk.
+
+### Вывод
+
+**BLOCKED:** тест Hello World не подтверждён. Вероятная техническая проблема — потеря/неполное восстановление serial-портов после переподключения модема и ранее занятый audio port if03. Не менять Hermes/Qwen; сначала подтвердить фактическое состояние chan_dongle и загруженный dialplan.
+
+### Следующая контрольная команда (выполняет пользователь в терминале)
+
+```bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show device state dongle0" && sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dialplan show from-gsm" && sudo asterisk -C /etc/asterisk/asterisk.conf -rx "core show channels"
+```
+
+По выводу определить, активен ли device state, загружен ли Hello World маршрут и есть ли зависшие каналы. Только после этого выполнять reload/restart.

@@ -704,3 +704,28 @@ cd ~/projects/pipecat-hermes-skill && sudo python3 scripts/apply_gsm_helloworld_
 sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show devices"
 ```
 Затем по результату проверить состояние устройства и SIM. Не выполнять перезагрузку Asterisk или менять AT-параметры без фактического вывода.
+
+### 13.1. Проверка chan_dongle после замены SIM — 10.12.2026
+
+Пользователь выполнил:
+```bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show devices"
+```
+
+Фактический вывод:
+```text
+ID           Group State      RSSI Mode Submode Provider Name  Model      Firmware          IMEI             IMSI             Number
+dongle0      0     Free       13   0    0       MegaFon        E173       11.126.85.00.209  354807040019259  250020129385540  Unknown
+```
+
+**Результат: PASS для обнаружения модема и SIM оператором.**
+- chan_dongle видит `dongle0`, состояние `Free`.
+- Модель E173, прошивка `11.126.85.00.209`.
+- Оператор: MegaFon.
+- IMSI получен: `250020129385540`.
+- RSSI: `13` (показание драйвера; без дополнительной проверки не переводить в проценты).
+- Номер SIM отображается как `Unknown`; это само по себе не означает отсутствие регистрации или невозможность входящего вызова.
+
+**Ещё не подтверждено:** регистрация в сети, входящий вызов, автоответ и воспроизведение аудио.
+
+Следующий шаг: получить `dongle show device state dongle0`, затем применить подготовленный Hello World dialplan (см. раздел 12) и проверить реальным входящим звонком.

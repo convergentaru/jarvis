@@ -1193,3 +1193,39 @@ sudo /usr/bin/python3 /home/oleg/projects/pipecat-hermes-skill/scripts/apply_gsm
 ```
 
 After the script reports PASS, inspect the live bridge log for the incoming Stasis event and RTP setup before asking for the real call. Do not call before this route is active.
+
+
+## 35. Switch the live Hermes GSM assistant to Qwen3.5-9B with Qwen TTS — 2026-12-10
+
+The user requested that the existing Asterisk/Hermes telephone bridge use the already-installed Qwen3.5-9B model, while preserving the previously approved natural-sounding Qwen TTS voice and documenting the work in this repository.
+
+### Existing architecture preserved
+- Main Hermes Gateway remains running as PID 1364 on 127.0.0.1:8642.
+- Asterisk remains running as PID 96486; ARI HTTP is listening on 127.0.0.1:8088.
+- Existing project bridge remains running as PID 213761, with its RTP listener on UDP 0.0.0.0:16000.
+- Existing Qwen3-TTS worker remains running as PID 214021. The project voice configuration remains qwen-fast, model Qwen3-TTS-0.6B-CustomVoice, speaker Serena, language Russian. No voice model was downloaded or replaced.
+- Faster-Whisper remains the existing STT engine configured by the bridge.
+- The already-configured Hermes provider in ~/.hermes/config.yaml selects custom:unsloth-qwen-160k, model Qwen3.5-9B-Q4_K_M; the model file already existed at ~/.hermes/models/Qwen3.5-9B-Q4_K_M.gguf.
+
+### Qwen 9B server restored
+- Started the existing Unsloth-built llama-server binary from /home/oleg/.unsloth/llama.cpp/build/bin/llama-server.
+- Model: /home/oleg/.hermes/models/Qwen3.5-9B-Q4_K_M.gguf.
+- OpenAI-compatible endpoint: http://127.0.0.1:8888/v1.
+- Runtime context: 32,768 tokens; one parallel slot; Flash Attention enabled; Q8_0 K/V cache; GPU offload enabled.
+- Log: /home/oleg/.hermes/logs/qwen35-9b-gsm.log.
+- PID at verification: 224606. The endpoint /v1/models returned Qwen3.5-9B-Q4_K_M.
+- The first attempt at 160,000 runtime context loaded and answered warm-up requests, but later hit CUDA out-of-memory while the Qwen TTS worker was also resident on the 12 GB RTX 3060. The runtime context was therefore reduced to 32,768 so Qwen 9B and the existing TTS worker can coexist. This does not change the model file or the main Hermes configuration's declared context; it is the active server runtime limit and should be kept in mind if a future request grows beyond 32K tokens.
+- At verification, combined GPU allocation was approximately 9.15 GiB of 12 GiB with the Qwen server, TTS worker and bridge active.
+
+### Hermes API verification
+- Read the API credential from the existing local bridge configuration without printing or recording it.
+- An authenticated POST /v1/chat/completions to the existing Hermes Gateway using model alias hermes-agent returned HTTP 200 in approximately 1.71 seconds.
+- The response was a short Russian sentence generated through the configured Hermes default model/provider. The default model/provider settings were confirmed as Qwen3.5-9B via custom:unsloth-qwen-160k.
+- The bridge's existing API credential was accepted; no credential was changed or added.
+
+### Current verification and remaining acceptance test
+- Confirmed listeners: ARI 127.0.0.1:8088, Hermes 127.0.0.1:8642, Qwen 9B 127.0.0.1:8888, bridge RTP UDP 0.0.0.0:16000.
+- Confirmed Asterisk, Hermes Gateway, bridge, Qwen TTS worker and Qwen 9B server processes are running together.
+- The previously user-confirmed GSM dialplan route enters Stasis(hermes).
+- No Asterisk, main Hermes Gateway, or existing bridge process was restarted during this model switch.
+- NOT YET VERIFIED: a fresh end-to-end GSM call after switching the live model to Qwen 9B. The next acceptance test is one incoming call: confirm Russian speech transcription, Qwen 9B answer, and audible Serena TTS response. Do not mark the telephone loop fully accepted until that call succeeds.

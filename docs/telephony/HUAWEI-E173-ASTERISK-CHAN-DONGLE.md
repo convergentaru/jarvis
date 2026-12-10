@@ -1127,3 +1127,16 @@ Clarification of settings shown by `dongle show device settings dongle0`:
 - To make Asterisk's own prompts use Russian, set the channel language to `ru` (for example with `Set(CHANNEL(language)=ru)` in the incoming dialplan before any prompt playback, or configure the dongle channel language accordingly). Confirm Russian sound prompts are installed before relying on them.
 
 Do not change the routing context name `from-gsm` merely to change language. Record the exact TX adjustment once confirmed by the user.
+
+
+## 31. chan_dongle device state confirmed healthy — 2026-12-10
+
+User supplied `dongle show device state dongle0` output:
+- State: Free; Voice: Yes; SMS: Yes.
+- GSM registration: Registered, home network; provider MegaFon.
+- Huawei E173, firmware 11.126.85.00.209; mode/submode WCDMA.
+- RSSI: 11, -91 dBm.
+- Tasks and commands queues: 0; all call/channel counters: 0.
+- Current/desired device state: start.
+
+This confirms the modem is registered, supports voice, and is idle/free at the time of inspection. It does not by itself prove audio playback during a call. User separately reports that audio started working after a TX-related adjustment; exact TX value/change remains to be captured. Keep `from-gsm` as the routing context; `Channel Language: en` is separate and controls Asterisk prompt language, not custom Russian TTS audio.

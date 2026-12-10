@@ -630,3 +630,48 @@ sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle reload now" && sleep 3 
 7. После каждого шага добавить в этот журнал точные команды, фактический вывод, результат, дату/время и статус: PASS / FAIL / BLOCKED.
 
 **Правило испытаний:** менять по одному компоненту за раз. Существовавшую рабочую конфигурацию Hermes + Piper считать контрольной точкой; текущая цель — восстановить GSM auto-answer, затем пройти цепочку до Qwen без параллельной перестройки компонентов.
+
+## 12. Упрощённый тест автоответа Hello World
+
+**Цель:** временно исключить Hermes, ARI и TTS из входящего GSM маршрута. Проверить только Huawei E173 → chan_dongle → Asterisk → Answer() → Playback(Hello World) → Hangup(). Это диагностический тест; рабочая конфигурация сохраняется в резервной копии.
+
+### Подготовленное изменение
+
+Подготовлен скрипт:
+`/home/oleg/projects/pipecat-hermes-skill/scripts/apply_gsm_helloworld_test.py`
+
+При запуске от root он:
+1. создаёт timestamped backup текущего `/etc/asterisk/extensions_gsm.conf`;
+2. заменяет только этот файл тестовым контекстом `[from-gsm]`;
+3. направляет `s`, цифровые и +-номера на один тестовый маршрут;
+4. выполняет `dialplan reload`.
+
+Тестовый маршрут:
+```ini
+[from-gsm]
+exten => s,1,NoOp(GSM AUTOANSWER TEST - Hello World)
+ same => n,Answer()
+ same => n,Wait(1)
+ same => n,Playback(en/hello-world)
+ same => n,Wait(5)
+ same => n,Hangup()
+
+exten => _X.,1,Goto(s,1)
+exten => _+X.,1,Goto(s,1)
+```
+
+### Статус
+
+Скрипт создан локально. **Пользователь ещё не запускал его; системный dialplan пока не считается изменённым.** Следующая команда для пользователя:
+
+```bash
+cd ~/projects/pipecat-hermes-skill && sudo python3 scripts/apply_gsm_helloworld_test.py
+```
+
+После успешного применения выполнить входящий тестовый звонок и зафиксировать:
+- время звонка;
+- вывод `sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show devices"`;
+- строки журнала Asterisk от RING до Answer/Playback/Hangup;
+- слышен ли Hello World на телефоне.
+
+**PASS** только если входящий звонок реально принят и голос Hello World слышен. Если вызов не принят, не переходить к Hermes: сначала восстановить захват порта и входящий канал. После теста вернуть Hermes-маршрут из backup отдельным документированным действием.

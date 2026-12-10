@@ -675,3 +675,32 @@ cd ~/projects/pipecat-hermes-skill && sudo python3 scripts/apply_gsm_helloworld_
 - слышен ли Hello World на телефоне.
 
 **PASS** только если входящий звонок реально принят и голос Hello World слышен. Если вызов не принят, не переходить к Hermes: сначала восстановить захват порта и входящий канал. После теста вернуть Hermes-маршрут из backup отдельным документированным действием.
+
+## 13. Повторное подключение Huawei E173 после замены SIM — 10.12.2026 14:58 +0300
+
+### Проверка Desktop Commander
+
+**PASS:** удалённое соединение с хостом `ubuntu26` установлено; команда на хосте выполнена и вернула вывод.
+
+Фактические результаты:
+- Host: `ubuntu26`.
+- USB: `Bus 002 Device 027: ID 12d1:1436 Huawei Technologies Co., Ltd. Broadband stick`.
+- Serial symlinks существуют:
+  - `if00 -> ../../ttyUSB0`
+  - `if03 -> ../../ttyUSB1`
+  - `if04 -> ../../ttyUSB2`
+- `asterisk`: `active`.
+- `ModemManager`: `inactive`.
+- Asterisk control socket существует: `/run/asterisk/asterisk.ctl`.
+
+### Ограничение проверки
+
+Удалённое выполнение Desktop Commander блокирует команды `sudo` (настройка blockedCommands). Поэтому из этой проверки нельзя получить привилегированный CLI-статус chan_dongle. Наличие USB и serial-портов **не подтверждает** регистрацию новой SIM в сети и готовность принимать вызовы.
+
+### Следующий шаг
+
+Пользователь должен выполнить в своём терминале:
+```bash
+sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show devices"
+```
+Затем по результату проверить состояние устройства и SIM. Не выполнять перезагрузку Asterisk или менять AT-параметры без фактического вывода.

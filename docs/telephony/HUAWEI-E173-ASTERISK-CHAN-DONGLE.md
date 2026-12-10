@@ -756,3 +756,34 @@ sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show device state dongl
 ```
 
 По выводу определить, активен ли device state, загружен ли Hello World маршрут и есть ли зависшие каналы. Только после этого выполнять reload/restart.
+
+## 12. Проверка после замены SIM и текущий Hello World dialplan — 10.12.2026
+
+### Подтверждено выводом пользователя
+Команда: `sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dongle show device state dongle0" && sudo asterisk -C /etc/asterisk/asterisk.conf -rx "dialplan show from-gsm" && sudo asterisk -C /etc/asterisk/asterisk.conf -rx "core show channels"`
+
+- Huawei E173, firmware `11.126.85.00.209`.
+- Новая SIM: IMSI `250020129385540`, оператор MegaFon.
+- `GSM Registration Status: Registered, home network`.
+- `State: Free`, `Voice: Yes`, RSSI 13 (-87 dBm).
+- `Mode: No Service` / `Submode: No service` одновременно с Registered; это противоречивое поле состояния модема, требует отдельного наблюдения, но не отменяет факт регистрации, указанный тем же выводом.
+- Subscriber Number: Unknown.
+- Контекст `from-gsm` загружен: `s -> NoOp -> Answer -> Wait(1) -> Playback(en/hello-world) -> Wait(5) -> Hangup`; шаблоны `_X.` и `_+X.` ведут на `s,1`.
+- На момент команды: 0 active channels, 0 active calls, 0 calls processed.
+
+### Дополнительная проверка Desktop Commander
+Файл `/etc/asterisk/extensions_gsm.conf` прочитан без изменений; содержимое совпадает с загруженным dialplan.
+
+В доступном фрагменте `/var/log/asterisk/messages.log` есть прежние ошибки:
+- 12:56–13:08: chan_dongle не мог открыть аудиопорт `if03-port0`: `Device or resource busy`.
+- 14:03:07: `Lost connection to Dongle`.
+- С 14:03:16: повторяющиеся ошибки открытия data-порта `if00-port0`: `No such file or directory`.
+Эти записи исторические и не доказывают, что ошибка сохраняется сейчас после повторного подключения модема.
+
+Непривилегированный `fuser -v /dev/ttyUSB0 /dev/ttyUSB1 /dev/ttyUSB2` не вывел владельцев; процесс-лист показал Asterisk, но не ModemManager, brltty или другие очевидные serial-службы. Отсутствие вывода fuser без root не считается окончательным доказательством свободных портов.
+
+### Статус
+- PASS: SIM зарегистрирована, E173 виден, voice capability есть.
+- PASS: Hello World dialplan загружен и совпадает с файлом.
+- BLOCKED: входящий вызов пока не зафиксирован; автоответ и слышимость Hello World не подтверждены.
+- Следующий тест: открыть Asterisk CLI с verbose и сделать один входящий звонок, чтобы увидеть RING/создание канала/переход в `from-gsm`.

@@ -1007,3 +1007,22 @@ dialplan show from-gsm
 - Повторный `dongle show device state dongle0` показал то же состояние поиска сети.
 
 Интерпретация: `AT+CREG` без `?` не является запросом текущего статуса регистрации, поэтому полученный `OK` не подтверждает регистрацию и не объясняет отказ. Следующее действие — выполнить именно `dongle cmd dongle0 AT+CREG?` и получить ответ `+CREG: ...`. Не выполнять reload, не менять режим сети и не проводить контрольный звонок до подтверждения регистрации.
+
+
+## 25. GSM registration restored — AT+CREG? PASS (2026-12-10 16:02)
+
+The registration query was successfully sent through the Asterisk CLI without typing a literal question mark. The terminal input issue was bypassed using an octal escape:
+
+```bash
+!asterisk -rx "$(printf 'dongle cmd dongle0 AT+CREG\\077')"
+```
+
+Observed output:
+
+```text
+[dongle0] 'AT+CREG?' AT command queued
+[dongle0] Got Response for user's command:'+CREG: 0,1'
+[dongle0] Got Response for user's command:'OK'
+```
+
+Result: **PASS — `+CREG: 0,1` means registered on the home network.** The modem is now registered. The Qwen greeting remains installed in the live `from-gsm` dialplan at priority 4 as `Playback(/tmp/privet_olezhek)`; an incoming-call test has not yet been performed after registration. Do not claim that the greeting has been heard over the phone until that test is completed.

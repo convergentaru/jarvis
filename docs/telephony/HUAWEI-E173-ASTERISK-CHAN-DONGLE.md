@@ -1115,3 +1115,15 @@ User supplied the live output of `dongle show device settings dongle0`:
 - IMSI field is blank in this settings output.
 
 The preceding incoming call reached `Answer()` and `Playback()`; Asterisk logged that it was playing `/tmp/privet_olezhek_8k.slin`, then proceeded through Wait and Hangup without a playback-open/format error. User reports hearing silence. This confirms dialplan playback was invoked, but does not establish that audio was transmitted audibly over the modem voice path. Do not change TX/RX gain blindly. Next inspect live device state with `dongle show device state dongle0`, then determine whether the dongle is in an active voice/audio state and compare with the previously working Hermes/Hello World setup. No TTS/model changes are indicated yet.
+
+
+## 30. User reports GSM playback now works; language setting clarified — 2026-12-10
+
+User reports that after a TX-related adjustment, the audio path started working normally. Exact adjustment/value is not yet documented and must not be inferred.
+
+Clarification of settings shown by `dongle show device settings dongle0`:
+- `Context: from-gsm` is the Asterisk dialplan context name (routing entry point), not a language setting.
+- `Channel Language: en` is the channel language inherited from chan_dongle/Asterisk configuration. It selects language-specific Asterisk sound prompts; it does not translate or change a custom Russian Qwen TTS WAV file.
+- To make Asterisk's own prompts use Russian, set the channel language to `ru` (for example with `Set(CHANNEL(language)=ru)` in the incoming dialplan before any prompt playback, or configure the dongle channel language accordingly). Confirm Russian sound prompts are installed before relying on them.
+
+Do not change the routing context name `from-gsm` merely to change language. Record the exact TX adjustment once confirmed by the user.

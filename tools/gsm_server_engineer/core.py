@@ -19,6 +19,8 @@ RUNBOOKS = {
     "agent_profile": "profiles/gsm-server-engineer/AGENT-PROFILE-RU.md",
     "hardware_registry": "knowledge/gsm-hardware/registry.yaml",
     "hardware_qualification": "knowledge/gsm-hardware/MODEM-VOICE-QUALIFICATION.md",
+    "chan_dongle_compatibility": "knowledge/asterisk/CHAN-DONGLE-ASTERISK-COMPATIBILITY.md",
+    "ari_externalmedia": "knowledge/asterisk/ARI-EXTERNALMEDIA-RTP.md",
     "udev_modemmanager": "knowledge/linux-usb/MODEM-UDEV-MODEMMANAGER.md",
     "golden_tests": "docs/engineering/GSM-SERVER-ENGINEER-GOLDEN-TESTS.md",
 }

@@ -1,0 +1,146 @@
+schema_version: "1.0"
+registry_version: "0.1.0"
+last_reviewed: "2026-12-13"
+policy:
+  compatibility_is_scoped_by:
+    - exact_model
+    - hardware_revision
+    - firmware_revision
+    - usb_vid_pid
+    - linux_kernel
+    - asterisk_version
+    - channel_driver_build
+    - country_region
+    - carrier
+    - sim_type
+  statuses:
+    - field_tested
+    - upstream_documented
+    - community_reported
+    - detected_only
+    - rejected
+    - unknown
+  rule: >
+    Never promote a modem to field_tested from a product name, USB enumeration,
+    AT response, network registration or a "Voice: Yes" driver flag alone.
+    Incoming and outgoing voice calls plus two-way audio must pass on the
+    specified firmware, SIM, carrier and region.
+
+devices:
+  - id: huawei-e173-reference-lab
+    manufacturer: Huawei
+    model: E173
+    hardware_revision: unknown
+    firmware_revision: unknown
+    usb_vendor_id: unknown
+    usb_product_id: unknown
+    country_region: unknown
+    carrier: MegaFon
+    sim_type: unknown
+    connection:
+      type: usb
+      driver: chan_dongle
+      asterisk_device_name: dongle0
+      observed_interfaces:
+        - /dev/huawei-audio
+        - /dev/huawei-data
+    lab_observations:
+      asterisk_version: "22.5.2"
+      driver_voice_capability_flag: true
+      sim_registration_reported: true
+      rssi_snapshot_dbm: -85
+      contradictory_driver_mode: "No Service"
+      incoming_gsm_call_test: not_passed
+      outgoing_gsm_call_test: not_run
+      bidirectional_audio_test: not_run
+      multi_modem_test: not_run
+    status: detected_only
+    confidence: "reference-lab observation; not an accepted voice qualification"
+    known_caveats:
+      - "A real incoming call has not yet been evidenced in the recorded lab snapshot."
+      - "The driver has reported 'No Service' while a separate registration indicator was present; reconcile before declaring carrier state healthy."
+      - "A community compatibility table reports regional firmware variation for E173, including a Brazil-specific 21.x caveat; do not generalise this to all units."
+    required_next_evidence:
+      - usb_vid_pid
+      - hardware_revision
+      - firmware_revision
+      - exact tty/audio interface mapping
+      - fresh inbound call event in Asterisk
+      - outbound call result
+      - bidirectional audio evidence
+    sources:
+      - url: "https://asterisk-service.com/en_US/page/chan-dongle-modems"
+        type: community_compatibility_table
+        note: "Community-maintained compatibility claims; use only as a testing lead."
+
+  - id: huawei-e1550-candidate
+    manufacturer: Huawei
+    model: E1550
+    status: community_reported
+    confidence: "legacy chan_dongle community report; no Sysvera lab test"
+    sources:
+      - url: "https://github.com/jstasiak/asterisk-chan-dongle"
+        type: legacy_driver_readme
+        note: "Lists E155X family among devices the legacy driver may support; firmware-specific exceptions exist."
+    required_qualification:
+      - exact_usb_ids
+      - exact_firmware
+      - kernel_and_driver_build
+      - incoming_and_outgoing_voice
+      - bidirectional_audio
+
+  - id: huawei-e1552-candidate
+    manufacturer: Huawei
+    model: E1552
+    status: community_reported
+    confidence: "community compatibility table; no Sysvera lab test"
+    sources:
+      - url: "https://asterisk-service.com/en_US/page/chan-dongle-modems"
+        type: community_compatibility_table
+        note: "Reported capability is not a guarantee for another firmware, carrier or region."
+
+  - id: huawei-e175x-candidate
+    manufacturer: Huawei
+    model: E175X
+    status: community_reported
+    confidence: "legacy driver documentation; no Sysvera lab test"
+    sources:
+      - url: "https://github.com/jstasiak/asterisk-chan-dongle"
+        type: legacy_driver_readme
+        note: "Listed as a candidate family in legacy driver documentation."
+
+  - id: huawei-k3715-candidate
+    manufacturer: Huawei
+    model: K3715
+    status: community_reported
+    confidence: "legacy driver documentation; no Sysvera lab test"
+    sources:
+      - url: "https://github.com/jstasiak/asterisk-chan-dongle"
+        type: legacy_driver_readme
+        note: "Listed as a candidate family in legacy driver documentation."
+
+discovery_record_template:
+  manufacturer: null
+  model: null
+  hardware_revision: null
+  firmware_revision: null
+  usb_vendor_id: null
+  usb_product_id: null
+  country_region: null
+  carrier: null
+  sim_type: null
+  kernel_version: null
+  asterisk_version: null
+  channel_driver_name: null
+  channel_driver_commit: null
+  interfaces: []
+  at_probe_results_redacted: []
+  voice_registration: unknown
+  inbound_call_test: not_run
+  outbound_call_test: not_run
+  bidirectional_audio_test: not_run
+  reboot_recovery_test: not_run
+  unplug_replug_recovery_test: not_run
+  multi_modem_test: not_run
+  evidence_ids: []
+  status: unknown

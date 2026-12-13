@@ -78,7 +78,17 @@
       changed_when: false
       failed_when: false
 
-    - name: Read chan_dongle device state without exporting identifiers
+    - name: Read chan_dongle module state
+      ansible.builtin.command:
+        argv:
+          - asterisk
+          - -rx
+          - module show like dongle
+      register: audit_dongle_module
+      changed_when: false
+      failed_when: false
+
+    - name: Read chan_dongle device table for local parsing only
       ansible.builtin.command:
         argv:
           - asterisk
@@ -87,6 +97,11 @@
       register: audit_dongle_devices
       changed_when: false
       failed_when: false
+
+    - name: Identify dongle device rows without exporting subscriber identifiers
+      ansible.builtin.set_fact:
+        audit_dongle_rows: "{{ audit_dongle_devices.stdout_lines | default([]) | select('match', '^\\s*dongle[0-9]+\\s') | list }}"
+        audit_asterisk_version_text: "{{ (audit_asterisk_version.stdout | default('')) ~ ' ' ~ (audit_asterisk_version.stderr | default('')) }}"
 
     - name: Print structured read-only audit
       ansible.builtin.debug:
@@ -101,8 +116,12 @@
           persistent_serial_link_count: "{{ audit_serial_links.stdout_lines | default([]) | length }}"
           tty_nodes: "{{ audit_tty_nodes.stdout_lines | default([]) }}"
           asterisk_service: "{{ audit_asterisk_service.stdout | default('unavailable') }}"
+          asterisk_version: "{{ audit_asterisk_version_text | regex_search('Asterisk [^ ]+') | default('unavailable', true) }}"
+          asterisk_cli_config_warning: "{{ audit_asterisk_version_text | regex_search('Unable to open specified master config file[^\\n]*') | default('none', true) }}"
           modemmanager_service: "{{ audit_modemmanager_service.stdout | default('unavailable') }}"
-          asterisk_version_output: "{{ audit_asterisk_version.stdout | default(audit_asterisk_version.stderr | default('unavailable')) }}"
-          dongle_command_ok: "{{ audit_dongle_devices.rc | default(1) == 0 }}"
-          dongle_detail_exported: false
+          chan_dongle_module_running: "{{ (audit_dongle_module.stdout | default('')) is search('chan_dongle\\.so.*Running') }}"
+          dongle_cli_command_succeeded: "{{ audit_dongle_devices.rc | default(1) == 0 }}"
+          dongle_device_count: "{{ audit_dongle_rows | length }}"
+          dongle_device_rows_redacted: "{{ audit_dongle_rows | map('regex_replace', '(?<![0-9])[0-9]{10,22}(?![0-9])', '[REDACTED_NUMBER]') | list }}"
+          dongle_sensitive_identifiers_exported: false
           audit_mode: "read-only; no host configuration changed"

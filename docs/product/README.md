@@ -18,8 +18,10 @@ The technical installer and administrator is a separate agent from the telephone
 - [Engineer golden tests](../engineering/GSM-SERVER-ENGINEER-GOLDEN-TESTS.md) — safe configuration, tool selection and multi-step troubleshooting suite.
 - [Hermes deployment guide](../engineering/HERMES-AGENT-DEPLOYMENT.md) — isolated Hermes profile, local model endpoint and restricted MCP tool surface.
 - [Russian server engineer profile](../../profiles/gsm-server-engineer/AGENT-PROFILE-RU.md) — specialist system prompt for Linux/Asterisk/GSM administration.
-- [Modem knowledge registry](../../knowledge/gsm-hardware/registry.yaml) — evidence-based records and qualification status.
+- [Modem knowledge registry](../../knowledge/gsm-hardware/registry.yaml) — evidence-based hardware facts and qualification status.
 - [Huawei voice qualification notes](../../knowledge/gsm-hardware/MODEM-VOICE-QUALIFICATION.md) — modem families, firmware caveats, AT command risk and voice acceptance.
+- [chan_dongle compatibility matrix](../../knowledge/asterisk/CHAN-DONGLE-ASTERISK-COMPATIBILITY.md) — fork provenance, version evidence and the current E173 lab record.
+- [ARI ExternalMedia transport guide](../../knowledge/asterisk/ARI-EXTERNALMEDIA-RTP.md) — RTP/UDP baseline and WebSocket feature floor by Asterisk release.
 - [Linux USB/udev runbook](../../knowledge/linux-usb/MODEM-UDEV-MODEMMANAGER.md) — stable device naming, ModemManager port ownership and safe diagnosis.
 - [Ansible automation](../../ansible/README.md) — initial read-only host audit and staged deployment plan.
 - [Read-only MCP adapter](../../tools/gsm_server_engineer/README.md) — exposes approved inventory aliases, audit, modem registry and runbooks to Hermes.

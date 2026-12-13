@@ -7,7 +7,7 @@ This directory defines the commercial product built on the Asterisk GSM voice br
 - [MVP product definition](GSM-AI-OPERATOR-MVP.md) — product promise, architecture, scope, packages, privacy rules and go-live gates.
 - [Golden call test plan](GSM-AI-OPERATOR-GOLDEN-CALL-TESTS.md) — GSM → Asterisk → RTP → STT → agent → knowledge → TTS acceptance.
 - [New Year roadmap](GSM-AI-OPERATOR-NEW-YEAR-ROADMAP.md) — parallel engineering, product profile, installer and pilot workstreams.
-- [GSM hardware compatibility](GSM-HARDWARE-COMPATIBILITY.md) — Huawei E173 pilot status, modem qualification and multi-line design.
+- [GSM hardware compatibility](GSM-HARDWARE-COMPATIBILITY.md) — pilot status and multi-line design.
 - [Russian GSM operator profile](../../profiles/gsm-operator/AGENT-PROFILE-RU.md) — reusable telephone system prompt and legal/receptionist extensions.
 
 ## GSM Server Engineer
@@ -19,6 +19,8 @@ The technical installer and administrator is a separate agent from the telephone
 - [Hermes deployment guide](../engineering/HERMES-AGENT-DEPLOYMENT.md) — isolated Hermes profile, local model endpoint and restricted MCP tool surface.
 - [Russian server engineer profile](../../profiles/gsm-server-engineer/AGENT-PROFILE-RU.md) — specialist system prompt for Linux/Asterisk/GSM administration.
 - [Modem knowledge registry](../../knowledge/gsm-hardware/registry.yaml) — evidence-based records and qualification status.
+- [Huawei voice qualification notes](../../knowledge/gsm-hardware/MODEM-VOICE-QUALIFICATION.md) — modem families, firmware caveats, AT command risk and voice acceptance.
+- [Linux USB/udev runbook](../../knowledge/linux-usb/MODEM-UDEV-MODEMMANAGER.md) — stable device naming, ModemManager port ownership and safe diagnosis.
 - [Ansible automation](../../ansible/README.md) — initial read-only host audit and staged deployment plan.
 - [Read-only MCP adapter](../../tools/gsm_server_engineer/README.md) — exposes approved inventory aliases, audit, modem registry and runbooks to Hermes.
 

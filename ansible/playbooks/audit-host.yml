@@ -102,6 +102,8 @@
       ansible.builtin.set_fact:
         audit_dongle_rows: "{{ audit_dongle_devices.stdout_lines | default([]) | select('match', '^\\s*dongle[0-9]+\\s') | list }}"
         audit_asterisk_version_text: "{{ (audit_asterisk_version.stdout | default('')) ~ ' ' ~ (audit_asterisk_version.stderr | default('')) }}"
+        audit_dongle_module_text: "{{ (audit_dongle_module.stdout | default('')) ~ ' ' ~ (audit_dongle_module.stderr | default('')) }}"
+        audit_dongle_devices_text: "{{ (audit_dongle_devices.stdout | default('')) ~ ' ' ~ (audit_dongle_devices.stderr | default('')) }}"
 
     - name: Print structured read-only audit
       ansible.builtin.debug:
@@ -118,10 +120,16 @@
           asterisk_service: "{{ audit_asterisk_service.stdout | default('unavailable') }}"
           asterisk_version: "{{ audit_asterisk_version_text | regex_search('Asterisk [^ ]+') | default('unavailable', true) }}"
           asterisk_cli_config_warning: "{{ audit_asterisk_version_text | regex_search('Unable to open specified master config file[^\\n]*') | default('none', true) }}"
+          asterisk_cli_version_rc: "{{ audit_asterisk_version.rc | default(127) }}"
+          asterisk_cli_version_error: "{{ (audit_asterisk_version.stderr | default('') | regex_replace('(?<![0-9])[0-9]{9,22}(?![0-9])', '[REDACTED_NUMBER]'))[:500] }}"
           modemmanager_service: "{{ audit_modemmanager_service.stdout | default('unavailable') }}"
           chan_dongle_module_running: "{{ (audit_dongle_module.stdout | default('')) is search('chan_dongle\\.so.*Running') }}"
-          dongle_cli_command_succeeded: "{{ audit_dongle_devices.rc | default(1) == 0 }}"
+          chan_dongle_module_query_rc: "{{ audit_dongle_module.rc | default(127) }}"
+          chan_dongle_module_query_error: "{{ (audit_dongle_module.stderr | default('') | regex_replace('(?<![0-9])[0-9]{9,22}(?![0-9])', '[REDACTED_NUMBER]'))[:500] }}"
+          dongle_cli_command_succeeded: "{{ audit_dongle_devices.rc | default(127) == 0 }}"
+          dongle_cli_rc: "{{ audit_dongle_devices.rc | default(127) }}"
+          dongle_cli_error: "{{ (audit_dongle_devices.stderr | default('') | regex_replace('(?<![0-9])[0-9]{9,22}(?![0-9])', '[REDACTED_NUMBER]'))[:500] }}"
           dongle_device_count: "{{ audit_dongle_rows | length }}"
-          dongle_device_rows_redacted: "{{ audit_dongle_rows | map('regex_replace', '(?<![0-9])[0-9]{10,22}(?![0-9])', '[REDACTED_NUMBER]') | list }}"
+          dongle_device_rows_redacted: "{{ audit_dongle_rows | map('regex_replace', '(?<![0-9])[0-9]{9,22}(?![0-9])', '[REDACTED_NUMBER]') | list }}"
           dongle_sensitive_identifiers_exported: false
           audit_mode: "read-only; no host configuration changed"

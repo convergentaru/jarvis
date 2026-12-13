@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
@@ -47,6 +48,7 @@ SAFE_ENV_KEYS = (
     "ANSIBLE_VAULT_PASSWORD_FILE",
     "ANSIBLE_VAULT_IDENTITY_LIST",
 )
+_AUDIT_LOCK = threading.Lock()
 
 mcp = FastMCP("sysvera-gsm-server-engineer")
 
@@ -167,18 +169,29 @@ def audit_host(host_alias: str) -> str:
         "15",
     ]
 
-    try:
-        result = _run_readonly_command(
-            argv,
-            timeout=COMMAND_TIMEOUT_SECONDS,
-        )
-    except subprocess.TimeoutExpired:
+    # Hermes may retry a tool call or two sessions may ask for an audit at
+    # the same time. Do not start duplicate Ansible processes against a PBX.
+    if not _AUDIT_LOCK.acquire(blocking=False):
         return (
-            f"Read-only audit timed out after {COMMAND_TIMEOUT_SECONDS} seconds. "
-            "No write-capable playbook was invoked."
+            "Another read-only GSM host audit is already running. "
+            "Do not start a parallel audit; use that result or retry after it finishes."
         )
-    except OSError as exc:
-        return f"Could not start the Ansible audit: {type(exc).__name__}: {exc}"
+
+    try:
+        try:
+            result = _run_readonly_command(
+                argv,
+                timeout=COMMAND_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired:
+            return (
+                f"Read-only audit timed out after {COMMAND_TIMEOUT_SECONDS} seconds. "
+                "No write-capable playbook was invoked."
+            )
+        except OSError as exc:
+            return f"Could not start the Ansible audit: {type(exc).__name__}: {exc}"
+    finally:
+        _AUDIT_LOCK.release()
 
     stdout = redact_sensitive_text(result.stdout or "")
     stderr = redact_sensitive_text(result.stderr or "")

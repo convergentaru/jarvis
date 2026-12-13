@@ -1,5 +1,5 @@
 schema_version: "1.0"
-registry_version: "0.1.0"
+registry_version: "0.2.0"
 last_reviewed: "2026-12-13"
 policy:
   compatibility_is_scoped_by:
@@ -22,18 +22,19 @@ policy:
     - unknown
   rule: >
     Never promote a modem to field_tested from a product name, USB enumeration,
-    AT response, network registration or a "Voice: Yes" driver flag alone.
-    Incoming and outgoing voice calls plus two-way audio must pass on the
-    specified firmware, SIM, carrier and region.
+    AT response, network/provider label, driver load or a "Voice: Yes" driver
+    flag alone. Incoming and outgoing voice calls plus two-way audio must pass
+    on the specified firmware, SIM, carrier and region.
 
 devices:
   - id: huawei-e173-reference-lab
     manufacturer: Huawei
     model: E173
     hardware_revision: unknown
-    firmware_revision: unknown
-    usb_vendor_id: unknown
-    usb_product_id: unknown
+    firmware_revision: "11.126.85.00.209"
+    usb_vendor_id: "12d1"
+    usb_product_id: "1436"
+    usb_descriptor: "Huawei Technologies Co., Ltd. Broadband stick"
     country_region: unknown
     carrier: MegaFon
     sim_type: unknown
@@ -41,37 +42,79 @@ devices:
       type: usb
       driver: chan_dongle
       asterisk_device_name: dongle0
-      observed_interfaces:
-        - /dev/huawei-audio
-        - /dev/huawei-data
+      observed_tty_nodes:
+        - /dev/ttyUSB0
+        - /dev/ttyUSB1
+        - /dev/ttyUSB2
+      persistent_serial_link_count: 3
+      at_audio_data_mapping: unknown
     lab_observations:
-      asterisk_version: "22.5.2"
+      observation_date: "2026-12-13"
+      evidence_id: "lab-run-2026-12-13-gsm-server-engineer-01"
+      linux:
+        distribution: "Ubuntu 26.04"
+        kernel: "7.0.0-48-generic"
+      asterisk:
+        version: "22.5.2~dfsg+~cs6.15.60671435-1"
+        service_state: active
+        module: chan_dongle.so
+        module_state: Running
+        module_support_level: extended
+        dongle_cli_command_exit_code: 0
+      dongle:
+        device_id: dongle0
+        group: "0"
+        state: Free
+        provider_label: MegaFon
+        name: E173
+        model: E173
+        firmware: "11.126.85.00.209"
+        rssi_raw: "14"
+        rssi_unit: unknown
+        mode_raw: "0"
+        submode_raw: "0"
+        number_label: Unknown
+        subscriber_identifiers_exported: false
       driver_voice_capability_flag: true
-      sim_registration_reported: true
-      rssi_snapshot_dbm: -85
-      contradictory_driver_mode: "No Service"
-      incoming_gsm_call_test: not_passed
+      sim_registration: not_confirmed_in_this_audit
+      incoming_gsm_call_test: not_run
       outgoing_gsm_call_test: not_run
       bidirectional_audio_test: not_run
+      cold_boot_recovery_test: not_run
+      unplug_replug_recovery_test: not_run
       multi_modem_test: not_run
+      asterisk_cli_config_warning: >
+        The CLI client reported that /etc/asterisk/asterisk.conf could not be
+        opened and it used built-in defaults. It still connected to the running
+        Asterisk control socket and returned the Asterisk version, module list
+        and dongle device table. The service-side configuration path remains
+        to be identified.
     status: detected_only
-    confidence: "reference-lab observation; not an accepted voice qualification"
+    confidence: "Sysvera lab evidence for USB enumeration, module load and dongle0 state; no live voice-call acceptance"
     known_caveats:
-      - "A real incoming call has not yet been evidenced in the recorded lab snapshot."
-      - "The driver has reported 'No Service' while a separate registration indicator was present; reconcile before declaring carrier state healthy."
+      - "The driver recognises dongle0 as Huawei E173 and reports State Free; this is not proof of a successful inbound or outbound call."
+      - "USB VID/PID identifies a Huawei broadband-stick product, not voice capability or a complete hardware revision."
+      - "Provider label MegaFon is visible in the driver table but SIM registration state was not explicitly verified in this audit."
+      - "Asterisk CLI warning about the default /etc/asterisk/asterisk.conf path remains to be reconciled with the service configuration."
       - "A community compatibility table reports regional firmware variation for E173, including a Brazil-specific 21.x caveat; do not generalise this to all units."
     required_next_evidence:
-      - usb_vid_pid
-      - hardware_revision
-      - firmware_revision
-      - exact tty/audio interface mapping
-      - fresh inbound call event in Asterisk
+      - hardware_revision_if_exposed
+      - exact tty interface mapping for AT/audio/data
+      - explicit SIM/network registration state
+      - fresh inbound GSM call event in Asterisk
       - outbound call result
       - bidirectional audio evidence
+      - cold-boot and USB-replug recovery
     sources:
       - url: "https://asterisk-service.com/en_US/page/chan-dongle-modems"
         type: community_compatibility_table
         note: "Community-maintained compatibility claims; use only as a testing lead."
+      - url: "https://github.com/pulpoff/asterisk-chan-dongle"
+        type: third_party_driver_fork
+        note: "Documents Asterisk 20 support and testing with E1762 on 20.6.0; does not establish Asterisk 22 compatibility for other devices."
+      - url: "https://github.com/wdoekes/asterisk-chan-dongle"
+        type: legacy_driver_fork
+        note: "Legacy project README labels the driver alpha; compatibility requires exact version and hardware evidence."
 
   - id: huawei-e1550-candidate
     manufacturer: Huawei

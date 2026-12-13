@@ -1,0 +1,107 @@
+---
+- name: Read-only discovery of a Sysvera GSM/Asterisk host
+  hosts: gsm_servers
+  gather_facts: true
+  become: false
+
+  tasks:
+    - name: Read USB device inventory
+      ansible.builtin.command:
+        argv:
+          - lsusb
+      register: audit_lsusb
+      changed_when: false
+      failed_when: false
+
+    - name: Read persistent serial device links
+      ansible.builtin.command:
+        argv:
+          - find
+          - /dev/serial/by-id
+          - -maxdepth
+          - "1"
+          - -type
+          - l
+          - -printf
+          - "%f -> %l\n"
+      register: audit_serial_links
+      changed_when: false
+      failed_when: false
+
+    - name: Find USB serial device nodes
+      ansible.builtin.command:
+        argv:
+          - find
+          - /dev
+          - -maxdepth
+          - "1"
+          - -type
+          - c
+          - -name
+          - ttyUSB*
+          - -o
+          - -type
+          - c
+          - -name
+          - ttyACM*
+      register: audit_tty_nodes
+      changed_when: false
+      failed_when: false
+
+    - name: Read Asterisk service state
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - asterisk.service
+      register: audit_asterisk_service
+      changed_when: false
+      failed_when: false
+
+    - name: Read ModemManager service state
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - ModemManager.service
+      register: audit_modemmanager_service
+      changed_when: false
+      failed_when: false
+
+    - name: Read Asterisk version
+      ansible.builtin.command:
+        argv:
+          - asterisk
+          - -rx
+          - core show version
+      register: audit_asterisk_version
+      changed_when: false
+      failed_when: false
+
+    - name: Read chan_dongle device state
+      ansible.builtin.command:
+        argv:
+          - asterisk
+          - -rx
+          - dongle show devices
+      register: audit_dongle_devices
+      changed_when: false
+      failed_when: false
+
+    - name: Print structured read-only audit
+      ansible.builtin.debug:
+        msg:
+          host: "{{ inventory_hostname }}"
+          os: "{{ ansible_facts.distribution | default('unknown') }} {{ ansible_facts.distribution_version | default('') }}"
+          architecture: "{{ ansible_facts.architecture | default('unknown') }}"
+          kernel: "{{ ansible_facts.kernel | default('unknown') }}"
+          memory_mb: "{{ ansible_facts.memtotal_mb | default('unknown') }}"
+          disk_root_free_mb: "{{ ansible_facts.mounts | default([]) | selectattr('mount', 'equalto', '/') | map(attribute='size_available') | first | default(0) | int // 1048576 }}"
+          usb_devices: "{{ audit_lsusb.stdout_lines | default([]) }}"
+          persistent_serial_links: "{{ audit_serial_links.stdout_lines | default([]) }}"
+          tty_nodes: "{{ audit_tty_nodes.stdout_lines | default([]) }}"
+          asterisk_service: "{{ audit_asterisk_service.stdout | default('unavailable') }}"
+          modemmanager_service: "{{ audit_modemmanager_service.stdout | default('unavailable') }}"
+          asterisk_version_output: "{{ audit_asterisk_version.stdout | default(audit_asterisk_version.stderr | default('unavailable')) }}"
+          dongle_devices_output: "{{ audit_dongle_devices.stdout | default(audit_dongle_devices.stderr | default('unavailable')) }}"
+          audit_mode: "read-only; no host configuration changed"

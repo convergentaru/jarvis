@@ -7,6 +7,7 @@ This directory defines the commercial product built on the Asterisk GSM voice br
 - [MVP product definition](GSM-AI-OPERATOR-MVP.md) — product promise, architecture, scope, packages, privacy rules and go-live gates.
 - [Golden call test plan](GSM-AI-OPERATOR-GOLDEN-CALL-TESTS.md) — GSM → Asterisk → RTP → STT → agent → knowledge → TTS acceptance.
 - [New Year roadmap](GSM-AI-OPERATOR-NEW-YEAR-ROADMAP.md) — parallel engineering, product profile, installer and pilot workstreams.
+- [GSM hardware compatibility](GSM-HARDWARE-COMPATIBILITY.md) — Huawei E173 pilot status, modem qualification and multi-line design.
 
 ## Agent profile
 

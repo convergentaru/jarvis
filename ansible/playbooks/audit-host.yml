@@ -78,7 +78,7 @@
       changed_when: false
       failed_when: false
 
-    - name: Read chan_dongle device state
+    - name: Read chan_dongle device state without exporting identifiers
       ansible.builtin.command:
         argv:
           - asterisk
@@ -98,10 +98,11 @@
           memory_mb: "{{ ansible_facts.memtotal_mb | default('unknown') }}"
           disk_root_free_mb: "{{ ansible_facts.mounts | default([]) | selectattr('mount', 'equalto', '/') | map(attribute='size_available') | first | default(0) | int // 1048576 }}"
           usb_devices: "{{ audit_lsusb.stdout_lines | default([]) }}"
-          persistent_serial_links: "{{ audit_serial_links.stdout_lines | default([]) }}"
+          persistent_serial_link_count: "{{ audit_serial_links.stdout_lines | default([]) | length }}"
           tty_nodes: "{{ audit_tty_nodes.stdout_lines | default([]) }}"
           asterisk_service: "{{ audit_asterisk_service.stdout | default('unavailable') }}"
           modemmanager_service: "{{ audit_modemmanager_service.stdout | default('unavailable') }}"
           asterisk_version_output: "{{ audit_asterisk_version.stdout | default(audit_asterisk_version.stderr | default('unavailable')) }}"
-          dongle_devices_output: "{{ audit_dongle_devices.stdout | default(audit_dongle_devices.stderr | default('unavailable')) }}"
+          dongle_command_ok: "{{ audit_dongle_devices.rc | default(1) == 0 }}"
+          dongle_detail_exported: false
           audit_mode: "read-only; no host configuration changed"

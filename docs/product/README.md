@@ -20,6 +20,7 @@ The technical installer and administrator is a separate agent from the telephone
 - [Russian server engineer profile](../../profiles/gsm-server-engineer/AGENT-PROFILE-RU.md) — specialist system prompt for Linux/Asterisk/GSM administration.
 - [Modem knowledge registry](../../knowledge/gsm-hardware/registry.yaml) — evidence-based records and qualification status.
 - [Ansible automation](../../ansible/README.md) — initial read-only host audit and staged deployment plan.
+- [Read-only MCP adapter](../../tools/gsm_server_engineer/README.md) — exposes approved inventory aliases, audit, modem registry and runbooks to Hermes.
 
 ## Architecture principle
 

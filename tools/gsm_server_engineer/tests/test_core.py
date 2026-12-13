@@ -21,16 +21,30 @@ class SafetyPrimitiveTests(unittest.TestCase):
                     validate_host_alias(value)
 
     def test_redacts_sensitive_fields(self):
-        source = "password=secret123 SIM_PIN:1234 api_key=sk-example IMSI:250991234567890"
+        source = (
+            "password=secret123 SIM_PIN:1234 api_key=sk-example "
+            "IMSI:250991234567890 IMEI=123456789012345 "
+            "ICCID=8901234567890123456 phone_number=+79001234567 "
+            "serial_number=MODEM-SERIAL-001"
+        )
         result = redact_sensitive_text(source)
-        self.assertNotIn("secret123", result)
-        self.assertNotIn("1234", result)
-        self.assertNotIn("sk-example", result)
-        self.assertNotIn("250991234567890", result)
-        self.assertEqual(result.count("[REDACTED]"), 4)
+        for secret in (
+            "secret123",
+            "1234",
+            "sk-example",
+            "250991234567890",
+            "123456789012345",
+            "8901234567890123456",
+            "+79001234567",
+            "MODEM-SERIAL-001",
+        ):
+            with self.subTest(secret=secret):
+                self.assertNotIn(secret, result)
+        self.assertEqual(result.count("[REDACTED]"), 8)
 
     def test_only_named_runbooks_are_exposed(self):
         self.assertIn("hardware_registry", RUNBOOKS)
+        self.assertIn("udev_modemmanager", RUNBOOKS)
         self.assertNotIn("config_yaml", RUNBOOKS)
 
     def test_repo_path_resolution_blocks_traversal(self):

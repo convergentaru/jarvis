@@ -41,16 +41,34 @@ MODEM_REGISTRY = resolve_repo_file(
 
 MAX_OUTPUT_CHARS = 18000
 COMMAND_TIMEOUT_SECONDS = 180
+SAFE_ENV_KEYS = (
+    "SSH_AUTH_SOCK",
+    "SSH_AGENT_PID",
+    "ANSIBLE_VAULT_PASSWORD_FILE",
+    "ANSIBLE_VAULT_IDENTITY_LIST",
+)
 
 mcp = FastMCP("sysvera-gsm-server-engineer")
 
 
 def _run_readonly_command(argv: list[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
-    """Run a fixed argv without a shell and with bounded time."""
-    env = os.environ.copy()
-    env["ANSIBLE_NOCOLOR"] = "1"
-    env["ANSIBLE_FORCE_COLOR"] = "0"
-    env["PYTHONUNBUFFERED"] = "1"
+    """Run a fixed argv without a shell or inherited application credentials."""
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+        "HOME": os.environ.get("HOME", str(Path.home())),
+        "LANG": os.environ.get("LANG", "C.UTF-8"),
+        "LC_ALL": os.environ.get("LC_ALL", "C.UTF-8"),
+        "ANSIBLE_NOCOLOR": "1",
+        "ANSIBLE_FORCE_COLOR": "0",
+        "PYTHONUNBUFFERED": "1",
+    }
+    # Preserve only the SSH agent socket and Ansible Vault references needed
+    # for approved inventory access. Do not pass HERMES_* or cloud API keys.
+    for key in SAFE_ENV_KEYS:
+        value = os.environ.get(key)
+        if value:
+            env[key] = value
+
     return subprocess.run(
         argv,
         cwd=str(PROJECT_ROOT),

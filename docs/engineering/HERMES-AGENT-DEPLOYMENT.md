@@ -32,7 +32,7 @@ The agent distribution should contain:
 - SOUL.md — a copy of the versioned profile at profiles/gsm-server-engineer/AGENT-PROFILE-RU.md;
 - config.yaml — its own local model endpoint and tool surface;
 - skills — procedures for Asterisk, Linux USB, udev, modem qualification, Ansible and acceptance tests;
-- MCP connection — only the Sysvera GSM Engineer MCP server, once that server has been implemented and tested;
+- MCP connection — the read-only Sysvera GSM Engineer MCP server;
 - terminal.cwd — the checked-out Sysvera project directory, for convenience only, not as a security control.
 
 Do not copy the default profile's memory, private case files, Oleg voice sample or customer inventory into this agent.
@@ -52,34 +52,37 @@ Illustrative provider shape only:
 
 The model and Qwen TTS share constrained VRAM on the RTX 3060 reference machine. Do not run a long administrative inference session concurrently with the live TTS worker until memory headroom and call latency are measured. Keep the telephone agent's current profile and the engineer profile independently configurable.
 
-## 5. MCP tool surface
+## 5. MCP tool surface — implemented v0.1
 
-The first MCP server should expose read-only methods only:
+The repository now contains tools/gsm_server_engineer/server.py. Its read-only MCP methods are:
 
-- get_inventory — list approved host aliases and non-secret connection metadata;
-- audit_host — run only ansible/playbooks/audit-host.yml against one allow-listed host;
-- get_modem_registry — return the versioned, public hardware registry;
-- read_runbook — retrieve a named approved runbook;
-- validate_plan — validate a proposed deployment stage against the allow-list and required preconditions.
+- get_inventory — returns only approved inventory aliases, never inventory variables;
+- audit_host — runs only ansible/playbooks/audit-host.yml against one allow-listed host;
+- get_modem_registry — returns the versioned public hardware registry;
+- read_runbook — retrieves one of a fixed set of approved technical documents.
 
-Do not initially expose a generic terminal, generic file-write, arbitrary Ansible path, arbitrary shell, arbitrary sudo, modem AT-write or firmware-flash tool.
+The server uses fixed argument arrays (no shell), validates host aliases, limits the audit to one inventory host, caps execution time and redacts common secret/identity fields. The MCP server does not expose generic terminal, generic file-write, arbitrary Ansible path, arbitrary shell, sudo, modem AT-write or firmware-flash tools.
+
+To install and configure this MCP server, follow tools/gsm_server_engineer/README.md. Ansible must be installed on the control machine and a private inventory must be configured before audit_host can run.
+
+## 6. Future write-capable tools
 
 After the read-only agent passes golden tests, add individually scoped deployment tools. Each write-capable tool must call a fixed reviewed playbook, validate variables against a schema, check active Asterisk channels, make a backup, and return a machine-verifiable postcondition. A person must approve the change outside model-generated arguments.
 
-## 6. Isolation checklist
+## 7. Isolation checklist
 
 - [ ] Profile name is gsm-server-engineer and its own home directory exists.
 - [ ] The default/telephone profile remains the sticky default.
 - [ ] The new profile does not inherit customer data or unrelated credentials.
 - [ ] Its model points only to the verified local Qwen endpoint.
 - [ ] The voice operator's system prompt and sessions are unchanged.
-- [ ] Only approved Sysvera MCP tools are enabled.
+- [ ] Only the four approved read-only Sysvera MCP tools are enabled.
 - [ ] Generic root shell and unrestricted filesystem MCP tools are absent.
 - [ ] Its knowledge collection contains public technical material and redacted lab records only.
 - [ ] hermes -p gsm-server-engineer doctor passes.
 - [ ] A test conversation correctly identifies unknown modem facts and refuses unsafe firmware changes.
 
-## 7. Upstream documentation
+## 8. Upstream documentation
 
 - Hermes multiple independent profiles: https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/profiles.md
 - Hermes MCP server configuration and tool filtering: https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md

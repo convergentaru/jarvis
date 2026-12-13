@@ -9,14 +9,17 @@ HOST_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")
 
 SECRET_FIELD_RE = re.compile(
     r"(?im)(\b(?:password|passwd|secret|token|api[_-]?key|authorization|"
-    r"sim[_-]?pin|pin|imsi|iccid|private[_-]?key)\b\s*[:=]\s*)([^\s,;]+)"
+    r"sim[_-]?pin|pin|imei|imsi|iccid|msisdn|subscriber[_-]?id|"
+    r"phone(?:[_-]?number)?|caller[_-]?id|private[_-]?key|"
+    r"device[_-]?serial|serial[_-]?number)\b\s*[:=]\s*)([^\s,;]+)"
 )
 
 RUNBOOKS = {
     "server_architecture": "docs/engineering/SYSVERA-GSM-SERVER-ENGINEER.md",
     "agent_profile": "profiles/gsm-server-engineer/AGENT-PROFILE-RU.md",
     "hardware_registry": "knowledge/gsm-hardware/registry.yaml",
-    "hardware_qualification": "docs/product/GSM-HARDWARE-COMPATIBILITY.md",
+    "hardware_qualification": "knowledge/gsm-hardware/MODEM-VOICE-QUALIFICATION.md",
+    "udev_modemmanager": "knowledge/linux-usb/MODEM-UDEV-MODEMMANAGER.md",
     "golden_tests": "docs/engineering/GSM-SERVER-ENGINEER-GOLDEN-TESTS.md",
 }
 
@@ -29,7 +32,7 @@ def validate_host_alias(value: str) -> str:
 
 
 def redact_sensitive_text(value: str) -> str:
-    """Redact common secret/identity fields from command output before model exposure."""
+    """Redact common secret, SIM, subscriber and hardware identity fields."""
     return SECRET_FIELD_RE.sub(r"\1[REDACTED]", value)
 
 

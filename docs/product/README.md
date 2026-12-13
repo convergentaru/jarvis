@@ -2,22 +2,30 @@
 
 This directory defines the commercial product built on the Asterisk GSM voice bridge.
 
-## Core documents
+## Core telephone product documents
 
 - [MVP product definition](GSM-AI-OPERATOR-MVP.md) — product promise, architecture, scope, packages, privacy rules and go-live gates.
 - [Golden call test plan](GSM-AI-OPERATOR-GOLDEN-CALL-TESTS.md) — GSM → Asterisk → RTP → STT → agent → knowledge → TTS acceptance.
 - [New Year roadmap](GSM-AI-OPERATOR-NEW-YEAR-ROADMAP.md) — parallel engineering, product profile, installer and pilot workstreams.
 - [GSM hardware compatibility](GSM-HARDWARE-COMPATIBILITY.md) — Huawei E173 pilot status, modem qualification and multi-line design.
+- [Russian GSM operator profile](../../profiles/gsm-operator/AGENT-PROFILE-RU.md) — reusable telephone system prompt and legal/receptionist extensions.
 
-## Agent profile
+## GSM Server Engineer
 
-- [Russian GSM operator profile](../../profiles/gsm-operator/AGENT-PROFILE-RU.md) — reusable system prompt and legal/receptionist extensions.
+The technical installer and administrator is a separate agent from the telephone operator.
+
+- [Server engineer architecture](../engineering/SYSVERA-GSM-SERVER-ENGINEER.md) — model selection, control-plane design, execution boundaries, knowledge architecture and release gates.
+- [Engineer golden tests](../engineering/GSM-SERVER-ENGINEER-GOLDEN-TESTS.md) — safe configuration, tool selection and multi-step troubleshooting suite.
+- [Russian server engineer profile](../../profiles/gsm-server-engineer/AGENT-PROFILE-RU.md) — specialist system prompt for Linux/Asterisk/GSM administration.
+- [Modem knowledge registry](../../knowledge/gsm-hardware/registry.yaml) — evidence-based records and qualification status.
+- [Ansible automation](../../ansible/README.md) — initial read-only host audit and staged deployment plan.
 
 ## Architecture principle
 
 Keep three layers separate:
-1. **Transport:** SIM/GSM device, Asterisk, ARI/Stasis, RTP and call lifecycle.
-2. **Agent:** STT, conversation policy, backend adapter, TTS and voice profile.
-3. **Customer pack:** isolated knowledge base, approved workflow, prompt extension and acceptance dataset.
 
-A customer's corpus and voice reference never belong in the public product repository.
+1. **Transport:** SIM/GSM device or gateway, Asterisk, ARI/Stasis, RTP and call lifecycle.
+2. **Telephone agent:** STT, conversation policy, backend adapter, TTS and voice profile.
+3. **Server engineer:** host audit, hardware identification, deployment automation, diagnostics and rollback.
+
+A customer's corpus, caller data, secrets and voice reference never belong in the public product repository.

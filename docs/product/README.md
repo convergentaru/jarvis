@@ -16,6 +16,7 @@ The technical installer and administrator is a separate agent from the telephone
 
 - [Server engineer architecture](../engineering/SYSVERA-GSM-SERVER-ENGINEER.md) — model selection, control-plane design, execution boundaries, knowledge architecture and release gates.
 - [Engineer golden tests](../engineering/GSM-SERVER-ENGINEER-GOLDEN-TESTS.md) — safe configuration, tool selection and multi-step troubleshooting suite.
+- [Hermes deployment guide](../engineering/HERMES-AGENT-DEPLOYMENT.md) — isolated Hermes profile, local model endpoint and restricted MCP tool surface.
 - [Russian server engineer profile](../../profiles/gsm-server-engineer/AGENT-PROFILE-RU.md) — specialist system prompt for Linux/Asterisk/GSM administration.
 - [Modem knowledge registry](../../knowledge/gsm-hardware/registry.yaml) — evidence-based records and qualification status.
 - [Ansible automation](../../ansible/README.md) — initial read-only host audit and staged deployment plan.
